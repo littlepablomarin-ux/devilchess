@@ -1,0 +1,490 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<title>CHECKMATE DEVIL</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>
+* { margin:0; padding:0; box-sizing:border-box; }
+body { background:#0a0a0c; color:#e0e0e0; font-family:'Segoe UI',system-ui,sans-serif; overflow:hidden; }
+canvas { display:block; background:#111114; }
+#ui { position:absolute; inset:0; pointer-events:none; }
+#ui > * { pointer-events:auto; }
+.screen { position:absolute; inset:0; display:none; flex-direction:column; align-items:center; justify-content:center; background:rgba(10,10,12,0.92); backdrop-filter:blur(4px); }
+.screen.active { display:flex; }
+h1 { font-size:clamp(2.5rem,6vw,4.5rem); letter-spacing:0.15em; font-weight:800; color:#fff; text-shadow:0 0 20px #ff2244; margin-bottom:0.5rem; }
+.subtitle { color:#888; letter-spacing:0.3em; font-size:0.9rem; margin-bottom:2.5rem; }
+.btn { background:#1a1a1e; border:1px solid #333; color:#fff; padding:0.85rem 2.2rem; margin:0.4rem; font-size:1rem; letter-spacing:0.1em; cursor:pointer; transition:all 0.15s; min-width:220px; }
+.btn:hover { background:#ff2244; border-color:#ff2244; transform:translateY(-1px); }
+.btn:active { transform:translateY(0); }
+.btn.small { padding:0.5rem 1rem; min-width:auto; font-size:0.85rem; }
+.grid { display:flex; flex-wrap:wrap; gap:0.5rem; justify-content:center; max-width:700px; margin:1rem 0; }
+.level-btn { width:52px; height:52px; background:#16161a; border:1px solid #333; color:#aaa; font-size:0.9rem; cursor:pointer; }
+.level-btn:hover:not(.locked) { background:#ff2244; color:#fff; border-color:#ff2244; }
+.level-btn.locked { opacity:0.35; cursor:not-allowed; }
+.level-btn.current { border-color:#fff; color:#fff; }
+.hud { position:absolute; top:12px; left:12px; right:12px; display:flex; justify-content:space-between; align-items:flex-start; pointer-events:none; font-size:0.85rem; }
+.hud > * { pointer-events:auto; }
+.hud-box { background:rgba(0,0,0,0.6); padding:0.4rem 0.8rem; border:1px solid #333; }
+.progress { height:6px; background:#222; margin-top:4px; width:180px; }
+.progress-bar { height:100%; background:#ff2244; width:0%; }
+.overlay-msg { text-align:center; }
+.overlay-msg h2 { font-size:2rem; margin-bottom:0.5rem; }
+.overlay-msg p { color:#aaa; margin-bottom:1.5rem; }
+.settings-row { display:flex; align-items:center; gap:1rem; margin:0.6rem 0; }
+input[type=range] { accent-color:#ff2244; }
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+<div id="ui">
+  <div id="menu" class="screen active">
+    <h1>CHECKMATE DEVIL</h1>
+    <div class="subtitle">16 PEONES · SACRIFICIO · APILAMIENTO</div>
+    <button class="btn" onclick="startGame(1)">JUGAR</button>
+    <button class="btn" onclick="showScreen('select')">SELECCIONAR NIVEL</button>
+    <button class="btn" onclick="showScreen('controls')">CONTROLES</button>
+    <button class="btn" onclick="showScreen('settings')">AJUSTES</button>
+  </div>
+  <div id="select" class="screen">
+    <h2 style="margin-bottom:1rem">SELECCIONAR NIVEL</h2>
+    <div id="worlds"></div>
+    <button class="btn" onclick="showScreen('menu')">VOLVER</button>
+  </div>
+  <div id="controls" class="screen">
+    <h2>CONTROLES</h2>
+    <div style="text-align:left; max-width:480px; line-height:1.7; margin:1rem 0;">
+      <b>A-P</b> Seleccionar peón (los 16 primeros)<br>
+      <b>D / →</b> Mover el peón activo hacia delante<br>
+      <b>Espacio</b> (otras piezas) Saltar / Habilidad<br><br>
+      <b>Peones:</b> Puedes apilarlos caminando encima. Si un peón toca un pincho, se sacrifica y el pincho desaparece. Los demás pasan.
+    </div>
+    <button class="btn" onclick="showScreen('menu')">VOLVER</button>
+  </div>
+  <div id="settings" class="screen">
+    <h2>AJUSTES</h2>
+    <div class="settings-row">
+      <span>Sonido</span>
+      <input type="range" id="vol" min="0" max="100" value="70" oninput="setVolume(this.value)">
+    </div>
+    <div class="settings-row">
+      <label><input type="checkbox" id="mute" onchange="toggleMute(this.checked)"> Silenciar</label>
+    </div>
+    <button class="btn" onclick="showScreen('menu')">VOLVER</button>
+  </div>
+  <div id="hud" class="hud" style="display:none">
+    <div class="hud-box">
+      <div id="level-info">Nivel 1</div>
+      <div class="progress"><div class="progress-bar" id="prog"></div></div>
+    </div>
+    <div class="hud-box" id="ability-box">Peones: 12</div>
+    <button class="btn small" onclick="pauseGame()">PAUSA</button>
+  </div>
+  <div id="pause" class="screen">
+    <h2>PAUSA</h2>
+    <button class="btn" onclick="resumeGame()">CONTINUAR</button>
+    <button class="btn" onclick="restartLevel()">REINTENTAR</button>
+    <button class="btn" onclick="quitToMenu()">MENÚ</button>
+  </div>
+  <div id="death" class="screen">
+    <div class="overlay-msg">
+      <h2 id="death-msg">TODOS MURIERON</h2>
+      <p id="death-sub">No queda ningún peón.</p>
+      <button class="btn" onclick="restartLevel()">REINTENTAR</button>
+      <button class="btn" onclick="quitToMenu()">MENÚ</button>
+    </div>
+  </div>
+  <div id="win" class="screen">
+    <div class="overlay-msg">
+      <h2>NIVEL COMPLETADO</h2>
+      <p id="win-stats">Tiempo: 0s</p>
+      <button class="btn" id="next-btn" onclick="nextLevel()">SIGUIENTE NIVEL</button>
+      <button class="btn" onclick="quitToMenu()">MENÚ</button>
+    </div>
+  </div>
+</div>
+<script>
+const canvas = document.getElementById('c');
+const ctx = canvas.getContext('2d');
+let W = 960, H = 540;
+function resize() {
+  const scale = Math.min(window.innerWidth / W, window.innerHeight / H);
+  canvas.style.width = (W * scale) + 'px';
+  canvas.style.height = (H * scale) + 'px';
+  canvas.width = W; canvas.height = H;
+}
+window.addEventListener('resize', resize); resize();
+
+let audioCtx, masterGain, muted = false, volume = 0.7;
+function initAudio() {
+  if (audioCtx) return;
+  audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+  masterGain = audioCtx.createGain();
+  masterGain.gain.value = volume;
+  masterGain.connect(audioCtx.destination);
+}
+function playTone(freq, dur, type = 'square', vol = 0.12) {
+  if (muted || !audioCtx) return;
+  const o = audioCtx.createOscillator();
+  const g = audioCtx.createGain();
+  o.type = type; o.frequency.value = freq;
+  g.gain.setValueAtTime(vol, audioCtx.currentTime);
+  g.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + dur);
+  o.connect(g); g.connect(masterGain);
+  o.start(); o.stop(audioCtx.currentTime + dur);
+}
+function setVolume(v) { volume = v/100; if (masterGain) masterGain.gain.value = muted ? 0 : volume; }
+function toggleMute(m) { muted = m; if (masterGain) masterGain.gain.value = muted ? 0 : volume; }
+
+let state = 'menu';
+let currentLevel = 1;
+let unlocked = 1;
+let deaths = 0;
+let levelStart = 0;
+let paused = false;
+let particles = [];
+let screenShake = 0;
+let level;
+
+const LETTERS = 'ABCDEFGHIJKLMNOP'.split('');
+let pawns = [];
+let activePawn = 0;
+
+function createPawns(count, sx, sy) {
+  pawns = [];
+  for (let i = 0; i < Math.min(count, 16); i++) {
+    pawns.push({
+      x: sx + (i % 5) * 16,
+      y: sy - Math.floor(i / 5) * 24,
+      vx: 0, vy: 0, w: 16, h: 24,
+      onGround: false, facing: 1,
+      walkCycle: 0, alive: true, id: i
+    });
+  }
+  activePawn = 0;
+}
+
+function alivePawns() { return pawns.filter(p => p.alive); }
+function getActive() { return pawns.find(p => p.alive && p.id === activePawn) || alivePawns()[0]; }
+
+function showScreen(id) {
+  document.querySelectorAll('.screen').forEach(s => s.classList.remove('active'));
+  if (document.getElementById(id)) document.getElementById(id).classList.add('active');
+  document.getElementById('hud').style.display = (id === 'menu' || id === 'select' || id === 'controls' || id === 'settings') ? 'none' : 'flex';
+  state = id;
+}
+
+function startGame(lvl) {
+  initAudio();
+  currentLevel = lvl;
+  loadLevel(currentLevel);
+  document.querySelectorAll('.screen').forEach(s => s.classList.remove('active'));
+  document.getElementById('hud').style.display = 'flex';
+  state = 'play';
+  paused = false;
+  deaths = 0;
+  levelStart = performance.now();
+}
+
+function loadLevel(n) {
+  currentLevel = n;
+  level = generateLevel(n);
+  createPawns(12, level.startX, level.startY);
+  camera.x = 0;
+  particles = [];
+  updateHUD();
+}
+
+function nextLevel() {
+  if (currentLevel < 10) startGame(currentLevel + 1);
+  else quitToMenu();
+}
+function restartLevel() { loadLevel(currentLevel); document.querySelectorAll('.screen').forEach(s => s.classList.remove('active')); document.getElementById('hud').style.display='flex'; state='play'; paused=false; levelStart=performance.now(); }
+function resumeGame() { paused=false; document.querySelectorAll('.screen').forEach(s => s.classList.remove('active')); document.getElementById('hud').style.display='flex'; state='play'; }
+function quitToMenu() { showScreen('menu'); state='menu'; }
+
+function updateHUD() {
+  const alive = alivePawns().length;
+  document.getElementById('level-info').textContent = `Nivel ${currentLevel} · Peones vivos: ${alive}`;
+  document.getElementById('ability-box').textContent = `Activo: ${LETTERS[activePawn] || '-'}`;
+}
+
+function generateLevel(n) {
+  const length = 900 + n * 40;
+  const platforms = [];
+  const hazards = [];
+  const movers = [];
+  const groundY = 420;
+
+  // Niveles cortos pensados para múltiples peones y sacrificio
+  if (n === 1) {
+    platforms.push({x: 0, y: groundY, w: length, h: 100, type: 'solid'});
+  } else if (n === 2) {
+    platforms.push({x: 0, y: groundY, w: 280, h: 100, type: 'solid'});
+    platforms.push({x: 380, y: groundY, w: length - 380, h: 100, type: 'solid'});
+    movers.push({x: 290, y: groundY - 4, w: 70, h: 20, vx: 1.2, range: 50, origin: 290});
+  } else if (n === 3) {
+    platforms.push({x: 0, y: groundY, w: 240, h: 100, type: 'solid'});
+    hazards.push({x: 260, y: groundY - 14, w: 18, h: 14, type: 'spike'});
+    platforms.push({x: 300, y: groundY, w: 160, h: 100, type: 'solid'});
+    movers.push({x: 480, y: groundY - 4, w: 65, h: 20, vx: 1.4, range: 40, origin: 480});
+    platforms.push({x: 580, y: groundY, w: length - 580, h: 100, type: 'solid'});
+  } else if (n === 4) {
+    platforms.push({x: 0, y: groundY, w: length, h: 100, type: 'solid'});
+    for (let i = 0; i < 4; i++) {
+      hazards.push({x: 180 + i * 140, y: groundY - 14, w: 16, h: 14, type: 'spike'});
+    }
+  } else if (n === 5) {
+    platforms.push({x: 0, y: groundY, w: 160, h: 100, type: 'solid'});
+    hazards.push({x: 180, y: groundY - 14, w: 18, h: 14, type: 'spike'});
+    movers.push({x: 220, y: groundY - 4, w: 60, h: 18, vx: 1.6, range: 45, origin: 220});
+    platforms.push({x: 320, y: groundY, w: 140, h: 100, type: 'solid'});
+    hazards.push({x: 480, y: groundY - 14, w: 18, h: 14, type: 'spike'});
+    platforms.push({x: 540, y: groundY, w: length - 540, h: 100, type: 'solid'});
+  } else {
+    platforms.push({x: 0, y: groundY, w: length, h: 100, type: 'solid'});
+    for (let i = 0; i < 3 + (n % 3); i++) {
+      hazards.push({x: 150 + i * 120, y: groundY - 14, w: 16, h: 14, type: 'spike'});
+    }
+  }
+
+  return {
+    length, platforms, hazards, movers,
+    startX: 40, startY: groundY - 30,
+    goalX: length - 80, goalY: groundY - 40,
+    piece: 'pawn'
+  };
+}
+
+const keys = {};
+window.addEventListener('keydown', e => {
+  keys[e.code] = true;
+  const idx = LETTERS.indexOf(e.key.toUpperCase());
+  if (idx !== -1 && idx < pawns.length) activePawn = idx;
+});
+window.addEventListener('keyup', e => { keys[e.code] = false; });
+
+function updatePawns(dt) {
+  const alive = alivePawns();
+  if (alive.length === 0) { die(); return; }
+
+  const active = getActive();
+  if (!active) return;
+
+  // Movimiento solo del activo hacia delante
+  const right = keys['ArrowRight'] || keys['KeyD'];
+  const up = keys['ArrowUp'] || keys['Space'] || keys['KeyW'];
+  if (right) active.vx += 0.5;
+  active.vx *= 0.8;
+  active.vx = Math.max(0, Math.min(2.8, active.vx));
+  active.facing = 1;
+
+  // Subirse encima de otro peón con Espacio o flecha arriba
+  if (up) {
+    for (const other of alive) {
+      if (other === active) continue;
+      const closeX = Math.abs(active.x - other.x) < 22;
+      const closeY = Math.abs(active.y - other.y) < 30;
+      if (closeX && closeY && active.y >= other.y - 10) {
+        active.y = other.y - active.h - 2;
+        active.vy = -2;
+        active.onGround = false;
+        playTone(320, 0.08, 'square', 0.08);
+        break;
+      }
+    }
+  }
+
+  // Física simple para todos
+  for (const p of alive) {
+    p.vy += 0.45;
+    if (p.vy > 12) p.vy = 12;
+    p.x += p.vx;
+    p.y += p.vy;
+    p.onGround = false;
+
+    // Colisión plataformas y móviles
+    for (const pl of [...level.platforms, ...level.movers]) {
+      if (rectOverlap(p, pl) && p.vy >= 0 && p.y + p.h - p.vy <= pl.y + 10) {
+        p.y = pl.y - p.h;
+        p.vy = 0;
+        p.onGround = true;
+      }
+    }
+
+    // Apilamiento: si está encima de otro peón
+    for (const other of alive) {
+      if (other === p) continue;
+      if (rectOverlap(p, other) && p.vy >= 0 && p.y < other.y) {
+        p.y = other.y - p.h;
+        p.vy = 0;
+        p.onGround = true;
+        // Se mueve un poco con el de abajo si está quieto
+        if (Math.abs(p.vx) < 0.3) p.x += other.vx * 0.4;
+      }
+    }
+
+    // Sacrificio en pinchos
+    for (let i = level.hazards.length - 1; i >= 0; i--) {
+      const h = level.hazards[i];
+      if (h.type === 'spike' && rectOverlap(p, h)) {
+        p.alive = false;
+        level.hazards.splice(i, 1);
+        spawnParticles(p.x + 8, p.y + 12, 12, '#f44');
+        playTone(140, 0.2, 'sawtooth', 0.15);
+        deaths++;
+        break;
+      }
+    }
+
+    if (p.y > H + 50) p.alive = false;
+    if (p.onGround && Math.abs(p.vx) > 0.3) p.walkCycle += dt * 10;
+  }
+
+  // Móviles
+  for (const m of level.movers) {
+    m.x += m.vx;
+    if (Math.abs(m.x - m.origin) > m.range) m.vx *= -1;
+  }
+
+  // Meta: si algún peón llega
+  for (const p of alive) {
+    if (p.x > level.goalX) { completeLevel(); return; }
+  }
+
+  camera.x = Math.max(0, Math.min(level.length - W, (active.x || 0) - W * 0.4));
+  document.getElementById('prog').style.width = Math.min(100, ((active.x || 0) / level.length) * 100) + '%';
+  updateHUD();
+}
+
+function rectOverlap(a, b) {
+  return a.x < b.x + b.w && a.x + a.w > b.x && a.y < b.y + b.h && a.y + a.h > b.y;
+}
+
+function update(dt) {
+  if (state !== 'play' || paused) return;
+  updatePawns(dt);
+  particles.forEach(pt => { pt.x += pt.vx; pt.y += pt.vy; pt.life -= dt; });
+  particles = particles.filter(pt => pt.life > 0);
+}
+
+function die() {
+  playTone(80, 0.4, 'sawtooth', 0.2);
+  screenShake = 0.25;
+  showScreen('death');
+  state = 'death';
+}
+
+function completeLevel() {
+  playTone(520, 0.1); setTimeout(() => playTone(660, 0.12), 90);
+  const time = ((performance.now() - levelStart) / 1000).toFixed(1);
+  document.getElementById('win-stats').textContent = `Tiempo: ${time}s · Sacrificios: ${deaths}`;
+  document.getElementById('next-btn').style.display = currentLevel < 10 ? 'inline-block' : 'none';
+  showScreen('win');
+  state = 'win';
+}
+
+function spawnParticles(x, y, n, col) {
+  for (let i = 0; i < n; i++) particles.push({x, y, vx: (Math.random()-0.5)*5, vy: (Math.random()-1)*4, life: 0.5, col});
+}
+
+const camera = {x: 0};
+
+function draw() {
+  ctx.fillStyle = '#0c0c10';
+  ctx.fillRect(0, 0, W, H);
+  if (state !== 'play' && state !== 'death' && state !== 'win' && state !== 'pause') return;
+
+  ctx.save();
+  ctx.translate(-camera.x, 0);
+
+  for (const pl of level.platforms) {
+    ctx.fillStyle = '#2a2a32';
+    ctx.fillRect(pl.x, pl.y, pl.w, pl.h);
+  }
+  for (const m of level.movers) {
+    ctx.fillStyle = '#3a3a48';
+    ctx.fillRect(m.x, m.y, m.w, m.h);
+  }
+
+  for (const h of level.hazards) {
+    ctx.fillStyle = '#e22';
+    ctx.beginPath();
+    ctx.moveTo(h.x, h.y + h.h);
+    ctx.lineTo(h.x + h.w / 2, h.y);
+    ctx.lineTo(h.x + h.w, h.y + h.h);
+    ctx.fill();
+  }
+
+  ctx.fillStyle = '#fff';
+  ctx.fillRect(level.goalX, level.goalY, 6, 40);
+  ctx.beginPath();
+  ctx.moveTo(level.goalX + 6, level.goalY);
+  ctx.lineTo(level.goalX + 22, level.goalY + 10);
+  ctx.lineTo(level.goalX + 6, level.goalY + 20);
+  ctx.fill();
+
+  // Dibujar peones
+  for (const p of pawns) {
+    if (!p.alive) continue;
+    const isActive = p.id === activePawn;
+    ctx.fillStyle = isActive ? '#fff' : '#ccc';
+    const bob = p.onGround ? Math.sin(p.walkCycle) * 1.5 : 0;
+    ctx.save();
+    ctx.translate(p.x + 8, p.y + 12 + bob);
+    // Cabeza
+    ctx.beginPath(); ctx.arc(0, -6, 6, 0, Math.PI * 2); ctx.fill();
+    // Cuerpo
+    ctx.fillRect(-5, -2, 10, 10);
+    // Patas
+    ctx.fillRect(-4, 8, 3, 5);
+    ctx.fillRect(1, 8, 3, 5);
+    if (isActive) {
+      ctx.strokeStyle = '#ff2244';
+      ctx.lineWidth = 1;
+      ctx.strokeRect(-9, -14, 18, 28);
+    }
+    ctx.restore();
+  }
+
+  for (const pt of particles) {
+    ctx.globalAlpha = pt.life * 2;
+    ctx.fillStyle = pt.col;
+    ctx.fillRect(pt.x - 2, pt.y - 2, 4, 4);
+  }
+  ctx.globalAlpha = 1;
+  ctx.restore();
+}
+
+function buildSelect() {
+  const cont = document.getElementById('worlds');
+  cont.innerHTML = '';
+  const g = document.createElement('div'); g.className = 'grid';
+  for (let i = 1; i <= 10; i++) {
+    const btn = document.createElement('button');
+    btn.className = 'level-btn';
+    btn.textContent = i;
+    btn.onclick = () => startGame(i);
+    g.appendChild(btn);
+  }
+  cont.appendChild(g);
+}
+const origShow = showScreen;
+showScreen = function(id) {
+  if (id === 'select') buildSelect();
+  origShow(id);
+};
+
+let last = performance.now();
+function loop(now) {
+  const dt = Math.min(0.033, (now - last) / 1000);
+  last = now;
+  update(dt);
+  draw();
+  requestAnimationFrame(loop);
+}
+requestAnimationFrame(loop);
+showScreen('menu');
+</script>
+</body>
+</html>
