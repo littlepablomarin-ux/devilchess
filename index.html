@@ -40,7 +40,6 @@ input[type=range] { accent-color:#ff2244; }
 <div id="ui">
   <div id="menu" class="screen active">
     <h1>DEVIL CHESS</h1>
-    <div class="subtitle">16 PEONES · SACRIFICIO · APILAMIENTO</div>
     <button class="btn" onclick="startGame(1)">JUGAR</button>
     <button class="btn" onclick="showScreen('select')">SELECCIONAR NIVEL</button>
     <button class="btn" onclick="showScreen('controls')">CONTROLES</button>
@@ -160,10 +159,12 @@ let level;
 const LETTERS = 'ABCDEFGHIJKLMNOP'.split('');
 let pawns = [];
 let activePawn = 0;
+let survivingPawnIds = LETTERS.map((_, id) => id);
+let firstDeathRevived = false;
 
 const GAP = 17;
 function createPawns(sx, sy) {
-  pawns = LETTERS.map((l, id) => ({id, x:sx - id*GAP, y:sy, vx:0, vy:0, w:16, h:24, onGround:true, ride:null}));
+  pawns = survivingPawnIds.map(id => ({id, x:sx - id*GAP, y:sy, vx:0, vy:0, w:16, h:24, onGround:true, ride:null}));
 }
 // Se controla al peón donde está: los de delante esperan y se unen cuando los adelanta
 function selectPawn(id) {
@@ -192,6 +193,8 @@ function startGame(lvl) {
   if (document.activeElement) document.activeElement.blur();
   paused = false;
   deaths = 0;
+  survivingPawnIds = LETTERS.map((_, id) => id);
+  firstDeathRevived = false;
   levelStart = performance.now();
 }
 
@@ -328,7 +331,7 @@ function updatePawns(dt) {
     if ((lead.x - p.x) * (dir || 1) >= 0) ahead = p;
   });
 
-  // Pinchos y hoyos: muere quien los toque
+  // Pinchos y hoyos: la primera muerte se perdona; las siguientes son permanentes.
   pawns = pawns.filter(p => {
     const i = level.hazards.findIndex(h => rectOverlap(p, h));
     if (i >= 0) {
@@ -337,6 +340,17 @@ function updatePawns(dt) {
     } else if (p.y <= H + 50) return true;
     deaths++;
     playTone(140, 0.2, 'sawtooth', 0.15);
+    if (!firstDeathRevived) {
+      firstDeathRevived = true;
+      p.x = level.startX - p.id * GAP;
+      p.y = level.startY;
+      p.vx = 0;
+      p.vy = 0;
+      p.onGround = true;
+      p.ride = null;
+      return true;
+    }
+    survivingPawnIds = survivingPawnIds.filter(id => id !== p.id);
     return false;
   });
   updateHUD();
