@@ -43,7 +43,13 @@ h1 { font-size:clamp(2.5rem,6vw,4.5rem); letter-spacing:0.15em; font-weight:800;
 .overlay-msg { text-align:center; }
 .overlay-msg h2 { font-size:2rem; margin-bottom:0.5rem; }
 .overlay-msg p { color:#aaa; margin-bottom:1.5rem; }
-.settings-row { display:flex; align-items:center; gap:1rem; margin:0.6rem 0; }
+.settings-row { display:flex; align-items:center; gap:1rem; margin:0.6rem 0; flex-wrap:wrap; justify-content:center; }
+.settings-panel { width:min(520px,92vw); padding:12px; margin:8px; border:1px solid #333; background:#141418; }
+.settings-panel h3 { color:#ff667c; margin:8px 0; text-align:center; }
+.settings-panel input[type=text],.settings-panel input[type=password] { background:#09090c;color:#fff;border:1px solid #555;padding:8px;max-width:180px; }
+.key-row { display:flex; align-items:center; justify-content:space-between; gap:10px; padding:5px 0; border-bottom:1px solid #29292f; }
+.key-row button { min-width:90px; padding:6px; background:#25252c;color:#fff;border:1px solid #555; cursor:pointer; }
+.key-row button.waiting { border-color:#ff2244;color:#ff8899; }
 input[type=range] { accent-color:#ff2244; }
 .screen { overflow-y:auto; justify-content:safe center; }
 #name-input { font-size:1.1rem; padding:.7rem; margin:.6rem; background:#16161a; color:#fff; border:1px solid #555; text-align:center; }
@@ -158,6 +164,7 @@ button.btn.current{background:#ff2244;border-color:#ff2244}
       <p><b>1.9</b> Caballo mejorado y completado (se puede pegar a la pared y subir por ellas) y mapas acabados (los 10 niveles diseñados). Empezando a trabajar más los rankings y que se guarde tu sesión. También mejoro las instrucciones</p>
       <p><b>2.0</b> Los rankings han sido mejorados (se puede ver el orden y fecha y hora). Cada ficha y sus niveles tienen su propio ranking. Y se puede guardar sesión</p>
       <p><b>2.1</b> Las contraseñas funcionan. He añadido dificultades para el peón, cada una con una cantidad distinta de vidas gratis (más o menos vidas). También he verificado los 10 niveles del caballo: 11 muertes (24/12/26, 19:29)</p>
+      <p><b>2.2</b> Estoy mejorando los ajustes para mejorar el juego. También estoy añadiendo la opción de cerrar sesión y personalizar los controles.</p>
     </div>
     <button class="btn" onclick="showScreen('menu')">VOLVER</button>
   </div>
@@ -196,12 +203,22 @@ button.btn.current{background:#ff2244;border-color:#ff2244}
   </div>
   <div id="settings" class="screen">
     <h2>AJUSTES</h2>
-    <div class="settings-row">
-      <span>Sonido</span>
-      <input type="range" id="vol" min="0" max="100" value="70" oninput="setVolume(this.value)">
-    </div>
-    <div class="settings-row">
-      <label><input type="checkbox" id="mute" onchange="toggleMute(this.checked)"> Silenciar</label>
+    <div class="settings-panel">
+      <h3>AUDIO</h3>
+      <div class="settings-row"><label for="vol">Volumen</label><input type="range" id="vol" min="0" max="100" value="70" oninput="setVolume(this.value)"><span id="vol-value">70%</span></div>
+      <div class="settings-row"><label><input type="checkbox" id="mute" onchange="toggleMute(this.checked)"> Silenciar</label></div>
+      <h3>INICIO</h3>
+      <div class="settings-row"><label><input type="checkbox" id="show-intro-controls" checked onchange="setIntroControls(this.checked)"> Mostrar controles al principio</label></div>
+      <h3>CONTROLES PERSONALIZADOS</h3>
+      <div class="settings-row"><label for="key-piece">Ficha:</label><select id="key-piece" onchange="renderKeySettings()"><option value="pawn">Peón</option><option value="knight">Caballo</option></select></div>
+      <div id="key-settings"></div>
+      <button class="btn small" onclick="resetKeySettings()">RESTABLECER TECLAS</button>
+      <h3>CUENTA</h3>
+      <div class="settings-row"><input id="new-username" type="text" maxlength="16" placeholder="Nuevo nombre"><button class="btn small" onclick="changeUsername()">CAMBIAR NOMBRE</button></div>
+      <div class="settings-row"><input id="current-password" type="password" maxlength="32" placeholder="Contraseña actual"><input id="new-password" type="password" maxlength="32" placeholder="Nueva contraseña"></div>
+      <button class="btn small" onclick="changePassword()">CAMBIAR CONTRASEÑA</button>
+      <p id="settings-message" style="min-height:1.4em;color:#ff8899;text-align:center"></p>
+      <button class="btn" onclick="logout()">CERRAR SESIÓN</button>
     </div>
     <button class="btn" onclick="showScreen('menu')">VOLVER</button>
   </div>
@@ -258,6 +275,7 @@ function resize() {
 window.addEventListener('resize', resize); resize();
 
 let audioCtx, masterGain, muted = false, volume = 0.7;
+try { volume = Number(localStorage.getItem('dc-volume') ?? 70) / 100; muted = localStorage.getItem('dc-muted') === '1'; } catch (e) {}
 function initAudio() {
   if (audioCtx) return;
   audioCtx = new (window.AudioContext || window.webkitAudioContext)();
@@ -275,10 +293,13 @@ function playTone(freq, dur, type = 'square', vol = 0.12) {
   o.connect(g); g.connect(masterGain);
   o.start(); o.stop(audioCtx.currentTime + dur);
 }
-function setVolume(v) { volume = v/100; if (masterGain) masterGain.gain.value = muted ? 0 : volume; }
-function toggleMute(m) { muted = m; if (masterGain) masterGain.gain.value = muted ? 0 : volume; }
+function setVolume(v) { volume = v/100; store('dc-volume', String(v)); const out=document.getElementById('vol-value'); if(out)out.textContent=v+'%'; if(masterGain)masterGain.gain.value=muted?0:volume; }
+function toggleMute(m) { muted = m; store('dc-muted',m?'1':'0'); if(masterGain)masterGain.gain.value=muted?0:volume; }
 
 let state = 'menu';
+let showIntroControls = true;
+try { showIntroControls = localStorage.getItem('dc-intro-controls') !== '0'; } catch(e) {}
+function setIntroControls(v) { showIntroControls=v; store('dc-intro-controls',v?'1':'0'); }
 let mode = 'pawn';
 let currentLevel = 1;
 let unlocked = 1;
@@ -345,6 +366,7 @@ function startGame(lvl, showIntro = false, m = 'pawn') {
     introStart = performance.now();
     introLetterReady = false;
     setIntroText();
+    document.getElementById('intro-rules').style.display = showIntroControls ? '' : 'none';
     showScreen('intro');
     if (document.activeElement) document.activeElement.blur();
     return;
@@ -435,16 +457,43 @@ function generateLevel(n) {
 
 const keys = {};
 let climbQueued = false;
+const DEFAULT_BINDINGS = {
+  pawn:{right:'ArrowRight',climb:'Space',...Object.fromEntries('ABCDEFGHIJKLMNOP'.split('').map(l=>['pawn'+l,'Key'+l]))},
+  knight:{left:'ArrowLeft',right:'ArrowRight',jump:'Space',wallLeft:'KeyA',wallRight:'KeyD'}
+};
+let keyBindings = JSON.parse(JSON.stringify(DEFAULT_BINDINGS));
+try { const saved=JSON.parse(localStorage.getItem('dc-key-bindings')); if(saved) for(const p of Object.keys(DEFAULT_BINDINGS)) for(const a of Object.keys(DEFAULT_BINDINGS[p])) if(saved[p]?.[a]) keyBindings[p][a]=saved[p][a]; } catch(e) {}
+const KEY_LABELS={ArrowLeft:'←',ArrowRight:'→',ArrowUp:'↑',ArrowDown:'↓',Space:'ESPACIO',Escape:'ESC',ShiftLeft:'MAYÚS',ShiftRight:'MAYÚS'};
+function keyLabel(code){return KEY_LABELS[code]||code.replace(/^Key/,'').replace(/^Digit/,'');}
+function currentBindingActions(){return mode==='knight'?['left','right','jump','wallLeft','wallRight']:['right','climb',...Array.from('ABCDEFGHIJKLMNOP',l=>'pawn'+l)];}
+function actionForCode(code){return currentBindingActions().find(a=>keyBindings[mode][a]===code)||null;}
+function saveKeyBindings(){store('dc-key-bindings',JSON.stringify(keyBindings));}
+function renderKeySettings(){
+ const piece=document.getElementById('key-piece')?.value||'pawn',box=document.getElementById('key-settings');if(!box)return;
+ const rows=piece==='pawn'?[['right','Avanzar'],['climb','Subirse / escalar'],...Array.from('ABCDEFGHIJKLMNOP',l=>['pawn'+l,'Seleccionar peón '+l])]:[['left','Mover a la izquierda'],['right','Mover a la derecha'],['jump','Saltar'],['wallLeft','Agarrarse a pared izquierda'],['wallRight','Agarrarse a pared derecha']];
+ box.replaceChildren();
+ for(const [a,label] of rows){const row=document.createElement('div'),name=document.createElement('span'),b=document.createElement('button');row.className='key-row';name.textContent=label;b.textContent=keyLabel(keyBindings[piece][a]);b.onclick=()=>captureBinding(piece,a,b);row.append(name,b);box.append(row);}
+}
+let capturingBinding=false;
+function captureBinding(piece,action,button){
+ if(capturingBinding)return;capturingBinding=true;button.classList.add('waiting');button.textContent='Pulsa una tecla…';
+ const handler=e=>{e.preventDefault();e.stopPropagation();if(['Escape','Tab'].includes(e.code)){button.textContent=keyLabel(keyBindings[piece][action]);button.classList.remove('waiting');capturingBinding=false;window.removeEventListener('keydown',handler,true);return;}
+ const duplicate=Object.entries(keyBindings[piece]).some(([a,c])=>a!==action&&c===e.code);if(duplicate){button.textContent='Ya está usada';setTimeout(()=>{button.textContent=keyLabel(keyBindings[piece][action]);button.classList.remove('waiting');capturingBinding=false;},700);window.removeEventListener('keydown',handler,true);return;}
+ keyBindings[piece][action]=e.code;saveKeyBindings();button.textContent=keyLabel(e.code);button.classList.remove('waiting');capturingBinding=false;window.removeEventListener('keydown',handler,true);};
+ window.addEventListener('keydown',handler,true);
+}
+function resetKeySettings(){const p=document.getElementById('key-piece').value;keyBindings[p]={...DEFAULT_BINDINGS[p]};saveKeyBindings();renderKeySettings();}
 window.addEventListener('keydown', e => {
-  keys[e.code] = true;
+  if(capturingBinding)return;
+  const action=actionForCode(e.code); if(action)keys[action]=true;
   if (e.code === 'Escape') { if (state === 'play') pauseGame(); else if (state === 'pause') resumeGame(); return; }
   if (state !== 'play') return;
   if (['Space','ArrowUp','ArrowDown','ArrowLeft','ArrowRight'].includes(e.code)) e.preventDefault();
-  if (!e.repeat && e.code === 'Space') climbQueued = true;
-  const idx = mode === 'pawn' && e.key.length === 1 ? LETTERS.indexOf(e.key.toUpperCase()) : -1;
-  if (idx !== -1) selectPawn(idx);
+  if (!e.repeat && action === (mode === 'knight' ? 'jump' : 'climb')) climbQueued = true;
+  const selected=mode==='pawn'?Object.entries(keyBindings.pawn).find(([a,c])=>a.startsWith('pawn')&&c===e.code):null;
+  if(selected)selectPawn(LETTERS.indexOf(selected[0].slice(4)));
 });
-window.addEventListener('keyup', e => { keys[e.code] = false; });
+window.addEventListener('keyup', e => { const action=actionForCode(e.code); if(action)keys[action]=false; });
 window.addEventListener('blur', () => { for (const k in keys) keys[k] = false; });
 
 // Cima de la pila de peones que hay al lado de p
@@ -499,7 +548,7 @@ function step(p) {
 }
 
 function updatePawns(dt) {
-  const dir = keys['ArrowRight'] ? 1 : 0;
+  const dir = keys.right ? 1 : 0;
   for (const m of level.movers) {
     m.x += m.vx;
     if (Math.abs(m.x - m.origin) > m.range) m.vx *= -1;
@@ -777,6 +826,22 @@ function authSubmit() {
   showScreen('menu');
 }
 function logout() { playerName = ''; store('dc-name', ''); document.getElementById('menu-player').textContent = ''; showScreen('name'); }
+function settingsMessage(t){document.getElementById('settings-message').textContent=t;}
+function changeUsername(){
+ const next=document.getElementById('new-username').value.trim(),old=playerName,ok=old.toLowerCase(),nk=next.toLowerCase();
+ if(!old||!accounts[ok])return settingsMessage('No hay una cuenta activa.');
+ if(!next)return settingsMessage('Escribe un nombre nuevo.');
+ if(nk!==ok&&accounts[nk])return settingsMessage('Ese nombre ya está ocupado.');
+ const acc=accounts[ok];delete accounts[ok];acc.name=next;accounts[nk]=acc;store('dc-accounts',JSON.stringify(accounts));
+ renameRecords(old,next);playerName=next;store('dc-name',next);document.getElementById('menu-player').textContent='Jugador: '+next;document.getElementById('new-username').value='';settingsMessage('Nombre cambiado correctamente.');
+}
+function changePassword(){
+ const oldP=document.getElementById('current-password').value,newP=document.getElementById('new-password').value,acc=accounts[playerName.toLowerCase()];
+ if(!acc)return settingsMessage('No hay una cuenta activa.');
+ if(acc.hash!==hashPass(oldP))return settingsMessage('La contraseña actual no es correcta.');
+ if(newP.length<4)return settingsMessage('La nueva contraseña necesita 4 caracteres o más.');
+ acc.hash=hashPass(newP);store('dc-accounts',JSON.stringify(accounts));document.getElementById('current-password').value='';document.getElementById('new-password').value='';settingsMessage('Contraseña cambiada correctamente.');
+}
 let runs = [];
 try { runs = JSON.parse(localStorage.getItem('dc-runs')) || []; } catch (e) {}
 let records = {};
@@ -860,11 +925,11 @@ function hold(btn, down, up) {
   for (const ev of ['pointerup','pointercancel','pointerleave'])
     btn.addEventListener(ev, () => { btn.classList.remove('on'); if (up) up(); });
 }
-hold(document.getElementById('t-right'), () => keys.ArrowRight = true, () => keys.ArrowRight = false);
+hold(document.getElementById('t-right'), () => keys.right = true, () => keys.right = false);
 hold(document.getElementById('t-up'), () => climbQueued = true);
-hold(document.getElementById('t-ca'), () => keys.KeyA = true, () => keys.KeyA = false);
-hold(document.getElementById('t-cd'), () => keys.KeyD = true, () => keys.KeyD = false);
-hold(document.getElementById('t-left'), () => keys.ArrowLeft = true, () => keys.ArrowLeft = false);
+hold(document.getElementById('t-ca'), () => keys.wallLeft = true, () => keys.wallLeft = false);
+hold(document.getElementById('t-cd'), () => keys.wallRight = true, () => keys.wallRight = false);
+hold(document.getElementById('t-left'), () => keys.left = true, () => keys.left = false);
 const letterButtons = LETTERS.map((letter, id) => {
   const b = document.createElement('button');
   b.textContent = letter;
@@ -877,12 +942,13 @@ function updateTouch() {
   const show = isTouch && state === 'play';
   touch.style.display = show ? 'grid' : 'none';
   touch.classList.toggle('k', mode === 'knight');
-  if (!show) { if (isTouch) { keys.ArrowRight = false; keys.ArrowLeft = false; keys.KeyA = false; keys.KeyD = false; } return; }
+  if (!show) { if (isTouch) { keys.right = false; keys.left = false; keys.wallLeft = false; keys.wallRight = false; } return; }
   if (mode === 'pawn') letterButtons.forEach((b, id) => b.disabled = !pawns.some(p => p.id === id));
 }
 
 const origShow = showScreen;
 showScreen = function(id) {
+  if(id==='settings'){const v=document.getElementById('vol');v.value=Math.round(volume*100);document.getElementById('vol-value').textContent=v.value+'%';document.getElementById('mute').checked=muted;document.getElementById('show-intro-controls').checked=showIntroControls;renderKeySettings();}
   if (id === 'select') buildSelect();
   if (id === 'ranking') buildRanking();
   if (id === 'controls') showPiece(0);
@@ -905,6 +971,7 @@ function setIntroText() {
   document.getElementById('intro-title').textContent = k ? 'EL CABALLO' : 'ANTES DE EMPEZAR';
   document.getElementById('intro-lead').textContent = k ? 'Los peones han caído. Ahora queda una sola pieza: la que salta.' : 'Una pieza. Dieciséis peones. Cada sacrificio cuenta.';
   document.getElementById('intro-rules').innerHTML = k ? KNIGHT_RULES : PAWN_RULES;
+  document.getElementById('intro-rules').style.display = showIntroControls ? '' : 'none';
   document.getElementById('intro-hint').textContent = k ? 'Observa cómo cae el caballo...' : 'Observa cómo llega tu primer peón...';
   const b = document.getElementById('intro-start'); b.disabled = true; b.textContent = 'ESPERA...';
 }
@@ -1019,7 +1086,7 @@ function killKnight() {
 }
 function updateKnight() {
   const k = knight, L = level;
-  const dir = (keys.ArrowRight ? 1 : 0) - (keys.ArrowLeft ? 1 : 0);
+  const dir = (keys.right ? 1 : 0) - (keys.left ? 1 : 0);
   for (const s of L.saws) {
     s.p += s.dir * s.s;
     if (s.p > s.d) { s.p = s.d; s.dir = -1; } else if (s.p < 0) { s.p = 0; s.dir = 1; }
@@ -1033,20 +1100,20 @@ function updateKnight() {
   if (!k.onGround) {
     const pl = {x:k.x-9, y:k.y+3, w:9, h:k.h-6}, pr = {x:k.x+k.w, y:k.y+3, w:9, h:k.h-6};
     const sl = L.solids.find(s => rectOverlap(pl, s)), sr = L.solids.find(s => rectOverlap(pr, s));
-    if (sl && keys.KeyA) { wd = -1; wallSolid = sl; }
-    else if (sr && keys.KeyD) { wd = 1; wallSolid = sr; }
+    if (sl && keys.wallLeft) { wd = -1; wallSolid = sl; }
+    else if (sr && keys.wallRight) { wd = 1; wallSolid = sr; }
     else if (sl) { wd = -1; wallSolid = sl; } else if (sr) { wd = 1; wallSolid = sr; }
   }
   if (wd) { k.wallT = 7; k.wallSide = wd; } else if (k.wallT > 0) k.wallT--;
   if (k.noCling > 0) k.noCling--;
-  k.clinging = wd !== 0 && ((wd < 0 && keys.KeyA) || (wd > 0 && keys.KeyD)) && k.lock <= 0 && k.noCling <= 0;
+  k.clinging = wd !== 0 && ((wd < 0 && keys.wallLeft) || (wd > 0 && keys.wallRight)) && k.lock <= 0 && k.noCling <= 0;
   if (k.clinging && wallSolid) k.x = wd < 0 ? wallSolid.x + wallSolid.w : wallSolid.x - k.w;
   if (k.jbuf > 0) {
     if (k.coyote > 0) {
       k.vy = -11.2; k.vx = dir ? dir * 3.6 : k.face * 1.5; k.coyote = 0; k.jbuf = 0; k.onGround = false; k.squash = -0.2;
       playTone(420, 0.08, 'square', 0.06);
     } else if (k.wallT > 0) {
-      const same = (k.wallSide < 0 && keys.KeyA) || (k.wallSide > 0 && keys.KeyD) || dir === k.wallSide;
+      const same = (k.wallSide < 0 && keys.wallLeft) || (k.wallSide > 0 && keys.wallRight) || dir === k.wallSide;
       k.vy = -11.4; k.jbuf = 0; k.clinging = false; k.wallT = 0;
       if (same) { k.vx = k.wallSide * 1.5; k.face = k.wallSide; k.noCling = 12; }
       else { k.vx = -k.wallSide * 4.4; k.face = -k.wallSide; k.lock = 9; }
