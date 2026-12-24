@@ -280,7 +280,7 @@ function initAudio() {
   if (audioCtx) return;
   audioCtx = new (window.AudioContext || window.webkitAudioContext)();
   masterGain = audioCtx.createGain();
-  masterGain.gain.value = volume;
+  masterGain.gain.value = muted ? 0 : volume;
   masterGain.connect(audioCtx.destination);
 }
 function playTone(freq, dur, type = 'square', vol = 0.12) {
@@ -488,7 +488,7 @@ window.addEventListener('keydown', e => {
   const action=actionForCode(e.code); if(action)keys[action]=true;
   if (e.code === 'Escape') { if (state === 'play') pauseGame(); else if (state === 'pause') resumeGame(); return; }
   if (state !== 'play') return;
-  if (['Space','ArrowUp','ArrowDown','ArrowLeft','ArrowRight'].includes(e.code)) e.preventDefault();
+  if (action) e.preventDefault();
   if (!e.repeat && action === (mode === 'knight' ? 'jump' : 'climb')) climbQueued = true;
   const selected=mode==='pawn'?Object.entries(keyBindings.pawn).find(([a,c])=>a.startsWith('pawn')&&c===e.code):null;
   if(selected)selectPawn(LETTERS.indexOf(selected[0].slice(4)));
