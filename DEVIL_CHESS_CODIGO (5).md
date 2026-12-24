@@ -1,0 +1,1215 @@
+# DEVIL CHESS — Código completo actualizado (v2.0 · login corregido)
+
+Contiene el `index.html` entero, listo para GitHub. Novedades:
+
+- **Corregido el bug de los peones:** un error hacía fallar el juego cuando moría un peón en el nivel 1, y en el nivel 6 no se podía subir encima de peones que estaban sobre un muro.
+- **Dificultad (peón):** al entrar al nivel 1 eliges FÁCIL (5 vidas extra), NORMAL (2) o DIFÍCIL (1). Una vida extra hace reaparecer al peón que muere al inicio del nivel. Se reinician en cada nivel. También se puede cambiar en SELECCIONAR NIVEL.
+- **TUS PARTIDAS:** pieza → (en peón, dificultad) → nivel → tus 10 mejores intentos por TIEMPO y MUERTES, con fecha y hora al pulsar.
+- **Usuarios:** al entrar pregunta "¿Ya has jugado?". NO crea usuario y contraseña; SÍ inicia sesión (si algo está mal no entra). La sesión se guarda. "Cambiar de usuario" cierra sesión.
+- **Progreso:** añadida la 2.0.
+- **Login corregido:** si tu usuario ya existía de antes de las contraseñas, al elegir SÍ se guarda la contraseña que escribas la primera vez y conservas tus partidas. Los mensajes de error ahora distinguen usuario inexistente y contraseña incorrecta.
+
+```html
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<title>DEVIL CHESS</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=UnifrakturCook:wght@700&display=swap" rel="stylesheet">
+<style>
+* { margin:0; padding:0; box-sizing:border-box; }
+body { background:#0a0a0c; color:#e0e0e0; font-family:'Segoe UI',system-ui,sans-serif; overflow:hidden; }
+canvas { display:block; background:#111114; }
+#ui { position:absolute; inset:0; pointer-events:none; }
+#ui > * { pointer-events:auto; }
+.screen { position:absolute; inset:0; display:none; flex-direction:column; align-items:center; justify-content:center; background:rgba(10,10,12,0.92); backdrop-filter:blur(4px); }
+.screen.active { display:flex; }
+h1 { font-size:clamp(2.5rem,6vw,4.5rem); letter-spacing:0.15em; font-weight:800; color:#fff; text-shadow:0 0 20px #ff2244; margin-bottom:0.5rem; }
+.intro-screen { background:rgba(8,8,12,0.32); }
+.intro-content { width:min(600px,92vw); margin-top:-170px; padding:24px 28px; text-align:center; background:rgba(10,10,14,0.91); border:1px solid #49434a; box-shadow:0 0 35px #000; }
+.intro-content h2 { font-size:clamp(1.7rem,4vw,2.4rem); letter-spacing:.12em; color:#fff; }
+.intro-lead { color:#ffb7c1; margin:10px 0 18px; }
+.intro-rules { text-align:left; line-height:1.55; color:#ddd; }
+.intro-rules p { margin:7px 0; }
+.intro-rules b { color:#fff; font-family:inherit; }
+.intro-hint { color:#ff667c; margin:14px 0 4px; font-size:.9rem; }
+#intro-start:disabled { opacity:.45; cursor:wait; }
+.subtitle { color:#888; letter-spacing:0.3em; font-size:0.9rem; margin-bottom:2.5rem; }
+.btn { background:#1a1a1e; border:1px solid #333; color:#fff; padding:0.85rem 2.2rem; margin:0.4rem; font-size:1rem; letter-spacing:0.1em; cursor:pointer; transition:all 0.15s; min-width:220px; }
+.btn:hover { background:#ff2244; border-color:#ff2244; transform:translateY(-1px); }
+.btn:active { transform:translateY(0); }
+.btn.small { padding:0.5rem 1rem; min-width:auto; font-size:0.85rem; }
+.grid { display:flex; flex-wrap:wrap; gap:0.5rem; justify-content:center; max-width:700px; margin:1rem 0; }
+.level-btn { width:52px; height:52px; background:#16161a; border:1px solid #333; color:#aaa; font-size:0.9rem; cursor:pointer; }
+.level-btn:hover:not(.locked) { background:#ff2244; color:#fff; border-color:#ff2244; }
+.level-btn.locked { opacity:0.35; cursor:not-allowed; }
+.level-btn.current { border-color:#fff; color:#fff; }
+.hud { position:absolute; top:12px; left:12px; right:12px; display:flex; justify-content:space-between; align-items:flex-start; pointer-events:none; font-size:0.85rem; }
+.hud > * { pointer-events:auto; }
+.hud-box { background:rgba(0,0,0,0.6); padding:0.4rem 0.8rem; border:1px solid #333; }
+.progress { height:6px; background:#222; margin-top:4px; width:180px; }
+.progress-bar { height:100%; background:#ff2244; width:0%; }
+.overlay-msg { text-align:center; }
+.overlay-msg h2 { font-size:2rem; margin-bottom:0.5rem; }
+.overlay-msg p { color:#aaa; margin-bottom:1.5rem; }
+.settings-row { display:flex; align-items:center; gap:1rem; margin:0.6rem 0; }
+input[type=range] { accent-color:#ff2244; }
+.screen { overflow-y:auto; justify-content:safe center; }
+#name-input { font-size:1.1rem; padding:.7rem; margin:.6rem; background:#16161a; color:#fff; border:1px solid #555; text-align:center; }
+.ranks { display:flex; flex-wrap:wrap; gap:2rem; justify-content:center; margin:1rem; }
+.ranks ol { padding-left:1.6rem; min-width:200px; line-height:1.6; }
+#touch { position:fixed; left:0; right:0; bottom:0; display:none; grid-template-columns:72px 1fr 72px; gap:6px; align-items:end; padding:6px; padding-bottom:calc(6px + env(safe-area-inset-bottom, 0px)); touch-action:none; user-select:none; -webkit-user-select:none; }
+#touch button { background:rgba(30,30,36,.85); color:#fff; border:1px solid #555; border-radius:6px; font-size:1rem; min-height:36px; touch-action:none; -webkit-touch-callout:none; }
+#touch button.on { background:#ff2244; }
+#touch button:disabled { opacity:.25; }
+#touch .arrow { height:64px; font-size:1.8rem; }
+#letters { display:grid; grid-template-columns:repeat(8,1fr); gap:4px; }
+@media (orientation:portrait) { #touch { grid-template-columns:1fr 1fr; } #letters { grid-column:1/-1; order:-1; } }
+@media (max-height:500px), (max-width:500px) { .intro-content { margin-top:0; padding:12px; font-size:.85rem; } h1 { font-size:2.2rem; } .btn { padding:.45rem 1rem; margin:.2rem; } }
+#t-left{display:none}
+#touch.k{grid-template-columns:72px 72px 1fr 72px 72px 72px}
+#t-ca,#t-cd{display:none}
+#touch.k #t-ca{display:block;grid-column:4;grid-row:1}
+#touch.k #t-cd{display:block;grid-column:5;grid-row:1}
+#touch.k #letters{display:none}
+#touch.k #t-left{display:block;grid-column:1;grid-row:1}
+#touch.k #t-right{grid-column:2;grid-row:1}
+#touch.k #t-up{grid-column:6;grid-row:1}
+button.btn.current{background:#ff2244;border-color:#ff2244}
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+<div id="ui">
+  <div id="intro" class="screen intro-screen">
+    <div class="intro-content">
+      <h2 id="intro-title">ANTES DE EMPEZAR</h2>
+      <p class="intro-lead" id="intro-lead">Una pieza. Dieciséis peones. Cada sacrificio cuenta.</p>
+      <div class="intro-rules" id="intro-rules">
+        <p><b>→</b> Avanza por el escenario. No se puede retroceder.</p>
+        <p><b>ESPACIO</b> Súbete encima de otro peón cercano.</p>
+        <p><b>A–P</b> Cambia el peón que controlas.</p>
+        <p><b>PINCHOS Y HOYOS</b> Cada peón perdido desaparece para siempre.</p>
+        <p><b>ESCALONES</b> El último peón se queda atascado: nadie le ayuda a subir.</p>
+      </div>
+      <p class="intro-hint" id="intro-hint">Observa cómo llega tu primer peón...</p>
+      <button class="btn" id="intro-start" onclick="beginIntroLevel()" disabled>ESPERA...</button>
+    </div>
+  </div>
+  <div id="name" class="screen active">
+    <h1>DEVIL CHESS</h1>
+    <p>¿Ya has jugado?</p>
+    <button class="btn" onclick="authStart('login')">SÍ</button>
+    <button class="btn" onclick="authStart('register')">NO</button>
+  </div>
+  <div id="authform" class="screen">
+    <h2 id="auth-title"></h2>
+    <input id="name-input" maxlength="16" autocomplete="off" placeholder="Nombre de usuario" onkeydown="if(event.key==='Enter')authSubmit()">
+    <input id="pass-input" type="password" maxlength="32" autocomplete="off" placeholder="Contraseña" style="font-size:1.1rem;padding:.7rem;margin:.6rem;background:#16161a;color:#fff;border:1px solid #555;text-align:center" onkeydown="if(event.key==='Enter')authSubmit()">
+    <p id="auth-error" style="color:#ff667c;min-height:1.4em"></p>
+    <button class="btn" onclick="authSubmit()">ENTRAR</button>
+    <button class="btn small" onclick="showScreen('name')">ATRÁS</button>
+  </div>
+  <div id="difficulty" class="screen">
+    <h2>DIFICULTAD</h2>
+    <p style="color:#aaa;margin:.5rem 0 1rem;text-align:center">Vidas extra: un peón que muere reaparece al inicio del nivel.<br>Cada dificultad tiene su propio ranking.</p>
+    <button class="btn" onclick="pickDiff('easy')">FÁCIL · 5 vidas extra</button>
+    <button class="btn" onclick="pickDiff('normal')">NORMAL · 2 vidas extra</button>
+    <button class="btn" onclick="pickDiff('hard')">DIFÍCIL · 1 vida extra</button>
+    <button class="btn small" onclick="showScreen('menu')">VOLVER</button>
+  </div>
+  <div id="ranking" class="screen">
+    <h2>TUS PARTIDAS</h2>
+    <p id="player"></p>
+    <div>
+      <button class="btn small" id="rk-pawn" onclick="rkPiece('pawn')">♟ PEÓN</button>
+      <button class="btn small" id="rk-knight" onclick="rkPiece('knight')">♞ CABALLO</button>
+    </div>
+    <div id="rk-diffs" style="display:none;margin-top:.5rem">
+      <button class="btn small" id="rk-easy" onclick="rkDiff('easy')">FÁCIL</button>
+      <button class="btn small" id="rk-normal" onclick="rkDiff('normal')">NORMAL</button>
+      <button class="btn small" id="rk-hard" onclick="rkDiff('hard')">DIFÍCIL</button>
+    </div>
+    <div id="rk-levels" class="grid" style="display:none"></div>
+    <div id="rk-box" style="display:none">
+      <h3 id="rk-title" style="text-align:center;letter-spacing:.1em"></h3>
+      <div class="ranks"><div><h3>TIEMPO</h3><ol id="rank-time"></ol></div><div><h3>MUERTES</h3><ol id="rank-deaths"></ol></div></div>
+    </div>
+    <p style="color:#888;font-size:.8rem;text-align:center">Tus 10 mejores intentos por nivel. Pulsa uno para ver su fecha y hora.<br>El tiempo cuenta desde que entras al nivel y no se reinicia al morir. Se guarda solo en este dispositivo.</p>
+    <button class="btn" onclick="showScreen('menu')">CONTINUAR</button>
+    <button class="btn small" onclick="logout()">CAMBIAR DE USUARIO</button>
+  </div>
+  <div id="menu" class="screen">
+    <h1>DEVIL CHESS</h1>
+    <p id="menu-player" style="color:#888;margin-bottom:1rem"></p>
+    <button class="btn" onclick="playPawn(1, true)">JUGAR</button>
+    <button class="btn" onclick="showScreen('ranking')">TUS PARTIDAS</button>
+    <button class="btn" onclick="showScreen('select')">SELECCIONAR NIVEL</button>
+    <button class="btn" onclick="showScreen('controls')">CONTROLES</button>
+    <button class="btn" onclick="showScreen('progress')">PROGRESO</button>
+    <button class="btn" onclick="showScreen('settings')">AJUSTES</button>
+  </div>
+  <div id="progress" class="screen">
+    <h2>PROGRESO</h2>
+    <div style="text-align:left;max-width:560px;line-height:1.6;margin:1rem;padding:0 1rem">
+      <h3 style="color:#ff667c;margin-top:.6rem">22/12/26 · Creado el juego. Empezamos por el peón</h3>
+      <p><b>1.0</b> 1 peón blanco con varios obstáculos</p>
+      <p><b>1.1</b> Creados más peones que se mueven por separado</p>
+      <p><b>1.2</b> Los peones se mueven juntos y cada uno corresponde a una letra</p>
+      <p><b>1.3</b> Mejorado diseño de peón, añadidas letras y mejorado el mapa</p>
+      <h3 style="color:#ff667c;margin-top:1rem">23/12/26 · Centrando en el peón y empezando a idear el caballo</h3>
+      <p><b>1.4</b> Si un peón muere se queda muerto; regalada 1 vida extra</p>
+      <p><b>1.5</b> Regaladas varias vidas extra para facilitar el juego. Movimiento arruinado y más lento</p>
+      <p><b>1.6</b> Movimiento mejorado, quitadas las vidas regaladas y el último peón no pasa los escalones. Añadida la pestaña Progreso</p>
+      <p><b>1.7</b> Arreglado el pegado a la pared del caballo y el movimiento con teclado (las teclas se reseteaban en cada frame). Niveles del caballo rehechos, con hoyos en la pared con pinchos</p>
+      <h3 style="color:#ff667c;margin-top:1rem">24/12/26</h3>
+      <p><b>1.8</b> El nombre de usuario se guarda. Rankings por pieza y por nivel (tiempo y muertes) con cronómetro por nivel que no se reinicia al morir</p>
+      <p><b>1.9</b> Caballo mejorado y completado (se puede pegar a la pared y subir por ellas) y mapas acabados (los 10 niveles diseñados). Empezando a trabajar más los rankings y que se guarde tu sesión. También mejoro las instrucciones</p>
+      <p><b>2.0</b> Los rankings han sido mejorados (se puede ver el orden y fecha y hora). Cada ficha y sus niveles tienen su propio ranking. Y se puede guardar sesión</p>
+    </div>
+    <button class="btn" onclick="showScreen('menu')">VOLVER</button>
+  </div>
+  <div id="select" class="screen">
+    <h2 style="margin-bottom:1rem">SELECCIONAR NIVEL</h2>
+    <h3 style="letter-spacing:0.2em">PEÓN</h3>
+    <div id="worlds"></div>
+    <button class="btn" onclick="showScreen('menu')">VOLVER</button>
+  </div>
+  <div id="controls" class="screen">
+    <h2>CONTROLES</h2>
+    <div style="margin-top:1rem; text-align:center"><button class="btn small" onclick="showPiece(0)">Peón</button><button class="btn small" onclick="showPiece(1)">Caballo</button><button class="btn small" onclick="showPiece(2)">Alfil</button><button class="btn small" onclick="showPiece(3)">Torre</button><button class="btn small" onclick="showPiece(4)">Reina</button><button class="btn small" onclick="showPiece(5)">Rey</button></div>
+    <div style="text-align:left; max-width:480px; line-height:1.7; margin:1rem 0;">
+      <div class="piece">
+      <b>A-P</b> Poner ese peón al frente<br>
+      <b>→</b> Avanzar (no se puede retroceder)<br>
+      <b>Espacio</b> Subirse encima del peón de al lado<br>
+      <b>Esc</b> Pausa<br><br>
+      No hay salto. Al pulsar una letra controlas a ese peón donde está. Los de detrás le siguen; los de delante (en gris) esperan y se ponen detrás cuando los adelanta. Para pasar un muro, para el grupo contra él, elige el segundo peón y súbete encima del primero. El último peón que sirve de escalón se queda atascado y no puede pasar.
+      </div>
+      <div class="piece" hidden>
+      <b>← →</b> Mover<br>
+      <b>A / D</b> Mantén para pegarte a la pared izquierda / derecha. Si sueltas, caes<br>
+      <b>Espacio</b> Saltar (avanza un poco hacia donde miras)<br>
+      
+      <b>Salto de pared:</b> si mantienes la flecha correcta en cada pared (izquierda o derecha; A / D) y estás en esa pared, al darle a Espacio subirás por esa pared.<br>
+      <b>Esc</b> Pausa<br><br>
+      Una sola pieza. Los pinchos, las sierras y los hoyos matan: reintenta el nivel hasta llegar a la bandera. 10 niveles.
+      </div>
+      <div class="piece" hidden><b>Alfil:</b> controles próximamente.</div>
+      <div class="piece" hidden><b>Torre:</b> controles próximamente.</div>
+      <div class="piece" hidden><b>Reina:</b> controles próximamente.</div>
+      <div class="piece" hidden><b>Rey:</b> controles próximamente.</div>
+    </div>
+    <button class="btn" onclick="showScreen('menu')">VOLVER</button>
+  </div>
+  <div id="settings" class="screen">
+    <h2>AJUSTES</h2>
+    <div class="settings-row">
+      <span>Sonido</span>
+      <input type="range" id="vol" min="0" max="100" value="70" oninput="setVolume(this.value)">
+    </div>
+    <div class="settings-row">
+      <label><input type="checkbox" id="mute" onchange="toggleMute(this.checked)"> Silenciar</label>
+    </div>
+    <button class="btn" onclick="showScreen('menu')">VOLVER</button>
+  </div>
+  <div id="hud" class="hud" style="display:none">
+    <div class="hud-box">
+      <div id="level-info">Nivel 1</div>
+      <div class="progress"><div class="progress-bar" id="prog"></div></div>
+    </div>
+    <div class="hud-box" id="ability-box">Peones: 16</div>
+    <button class="btn small" onclick="pauseGame()">PAUSA</button>
+  </div>
+  <div id="pause" class="screen">
+    <h2>PAUSA</h2>
+    <button class="btn" onclick="resumeGame()">CONTINUAR</button>
+    <button class="btn" onclick="restartLevel()">REINTENTAR</button>
+    <button class="btn" onclick="nextLevel()">SALTAR NIVEL</button>
+    <button class="btn" onclick="quitToMenu()">MENÚ</button>
+  </div>
+  <div id="death" class="screen">
+    <div class="overlay-msg">
+      <h2 id="death-msg">TODOS MURIERON</h2>
+      <p id="death-sub">No queda ningún peón.</p>
+      <button class="btn" onclick="restartLevel()">REINTENTAR</button>
+      <button class="btn" onclick="quitToMenu()">MENÚ</button>
+    </div>
+  </div>
+  <div id="win" class="screen">
+    <div class="overlay-msg">
+      <h2 id="win-title">NIVEL COMPLETADO</h2>
+      <p id="win-stats">Tiempo: 0s</p>
+      <button class="btn" id="next-btn" onclick="nextLevel()">SIGUIENTE NIVEL</button>
+      <button class="btn" onclick="quitToMenu()">MENÚ</button>
+    </div>
+  </div>
+</div>
+<div id="touch">
+  <button class="arrow" id="t-up" aria-label="Subir">↑</button>
+  <button class="arrow" id="t-left" aria-label="Izquierda">←</button>
+  <button class="arrow" id="t-ca" aria-label="Pared izquierda">A</button>
+  <button class="arrow" id="t-cd" aria-label="Pared derecha">D</button>
+  <div id="letters"></div>
+  <button class="arrow" id="t-right" aria-label="Avanzar">→</button>
+</div>
+<script>
+const canvas = document.getElementById('c');
+const ctx = canvas.getContext('2d');
+let W = 960, H = 540;
+function resize() {
+  const scale = Math.min(window.innerWidth / W, window.innerHeight / H);
+  canvas.style.width = (W * scale) + 'px';
+  canvas.style.height = (H * scale) + 'px';
+  canvas.width = W; canvas.height = H;
+}
+window.addEventListener('resize', resize); resize();
+
+let audioCtx, masterGain, muted = false, volume = 0.7;
+function initAudio() {
+  if (audioCtx) return;
+  audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+  masterGain = audioCtx.createGain();
+  masterGain.gain.value = volume;
+  masterGain.connect(audioCtx.destination);
+}
+function playTone(freq, dur, type = 'square', vol = 0.12) {
+  if (muted || !audioCtx) return;
+  const o = audioCtx.createOscillator();
+  const g = audioCtx.createGain();
+  o.type = type; o.frequency.value = freq;
+  g.gain.setValueAtTime(vol, audioCtx.currentTime);
+  g.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + dur);
+  o.connect(g); g.connect(masterGain);
+  o.start(); o.stop(audioCtx.currentTime + dur);
+}
+function setVolume(v) { volume = v/100; if (masterGain) masterGain.gain.value = muted ? 0 : volume; }
+function toggleMute(m) { muted = m; if (masterGain) masterGain.gain.value = muted ? 0 : volume; }
+
+let state = 'menu';
+let mode = 'pawn';
+let currentLevel = 1;
+let unlocked = 1;
+let deaths = 0;
+let levelStart = 0;
+let lvlStat = null;
+const DIFF = {easy: {name: 'FÁCIL', lives: 5}, normal: {name: 'NORMAL', lives: 2}, hard: {name: 'DIFÍCIL', lives: 1}};
+let difficulty = 'normal', extraLives = 0, pendingPawn = null;
+try { difficulty = localStorage.getItem('dc-diff') || 'normal'; if (!DIFF[difficulty]) difficulty = 'normal'; } catch (e) {}
+function playPawn(lvl, intro) {
+  if (lvl === 1) { pendingPawn = {lvl, intro}; showScreen('difficulty'); } else startGame(lvl, intro);
+}
+function pickDiff(d) {
+  difficulty = d; store('dc-diff', d);
+  const p = pendingPawn || {lvl: 1, intro: true}; pendingPawn = null;
+  startGame(p.lvl, p.intro);
+}
+function addDeath() { deaths += 1; if (lvlStat) lvlStat.deaths += 1; }
+let paused = false;
+let particles = [];
+let screenShake = 0;
+let level;
+
+const LETTERS = 'ABCDEFGHIJKLMNOP'.split('');
+let pawns = [];
+let activePawn = 0;
+let survivingPawnIds = LETTERS.map((_, id) => id);
+let firstDeathRevived = false;
+let levelSnapshot = null;
+let introStart = 0;
+let introLetterReady = false;
+
+const GAP = 17, SPEED = 3.6;
+function createPawns(sx, sy) {
+  pawns = survivingPawnIds.map(id => ({id, x:sx - id*GAP, y:sy, vx:0, vy:0, w:16, h:24, onGround:true, ride:null}));
+}
+// Se controla al peón donde está: los de delante esperan y se unen cuando los adelanta
+function selectPawn(id) {
+  const k = pawns.findIndex(p => p.id === id);
+  if (k <= 0) return;
+  pawns.unshift(pawns.splice(k, 1)[0]);
+  pawns.forEach(p => p.vx = 0);
+  updateHUD();
+}
+
+function showScreen(id) {
+  document.querySelectorAll('.screen').forEach(s => s.classList.remove('active'));
+  if (document.getElementById(id)) document.getElementById(id).classList.add('active');
+  document.getElementById('hud').style.display = (id === 'menu' || id === 'select' || id === 'controls' || id === 'progress' || id === 'settings' || id === 'intro' || id === 'name' || id === 'authform' || id === 'difficulty' || id === 'ranking') ? 'none' : 'flex';
+  state = id;
+  if (document.activeElement) document.activeElement.blur();
+}
+
+function startGame(lvl, showIntro = false, m = 'pawn') {
+  mode = m; introFade = false;
+  run = (m === 'pawn' && lvl === 1) ? {deaths:0, frames:0} : null;
+  initAudio();
+  currentLevel = lvl;
+  deaths = 0;
+  survivingPawnIds = LETTERS.map((_, id) => id);
+  firstDeathRevived = false;
+  paused = false;
+  if (showIntro) {
+    introStart = performance.now();
+    introLetterReady = false;
+    setIntroText();
+    showScreen('intro');
+    if (document.activeElement) document.activeElement.blur();
+    return;
+  }
+  beginLevelNow();
+}
+function beginIntroLevel() {
+  if (!introLetterReady) return;
+  beginLevelNow();
+}
+function beginLevelNow() {
+  levelSnapshot = {ids:[...survivingPawnIds], revived:firstDeathRevived, deaths};
+  loadLevel(currentLevel);
+  document.querySelectorAll('.screen').forEach(s => s.classList.remove('active'));
+  document.getElementById('hud').style.display = 'flex';
+  state = 'play';
+  if (document.activeElement) document.activeElement.blur();
+  paused = false;
+  levelStart = performance.now();
+  extraLives = mode === 'pawn' ? DIFF[difficulty].lives : 0;
+  lvlStat = {mode, level: currentLevel, t: 0, deaths: 0, diff: mode === 'pawn' ? difficulty : null};
+}
+
+function loadLevel(n) {
+  currentLevel = n;
+  if (mode === 'knight') {
+    level = generateKnightLevel(n); knight = makeKnight(level);
+    camera.x = level.camMinX; camera.y = -460; particles = []; updateHUD(); return;
+  }
+  level = generateLevel(n);
+  createPawns(level.startX, level.startY);
+  camera.x = 0; camera.y = 0;
+  particles = [];
+  updateHUD();
+}
+
+function nextLevel() {
+  if (state === 'pause') run = null; // saltar nivel no puntúa
+  if (currentLevel < 10) {
+    currentLevel++;
+    beginLevelNow();
+  } else quitToMenu();
+}
+function restartLevel() { extraLives = mode === 'pawn' ? DIFF[difficulty].lives : 0; if (mode==='pawn') { survivingPawnIds=[...levelSnapshot.ids]; firstDeathRevived=levelSnapshot.revived; deaths=levelSnapshot.deaths; } loadLevel(currentLevel); document.querySelectorAll('.screen').forEach(s => s.classList.remove('active')); document.getElementById('hud').style.display='flex'; state='play'; paused=false; levelStart=performance.now(); }
+function resumeGame() { paused=false; document.querySelectorAll('.screen').forEach(s => s.classList.remove('active')); document.getElementById('hud').style.display='flex'; state='play'; }
+function pauseGame() { if (state !== 'play') return; paused=true; showScreen('pause'); }
+function quitToMenu() { showScreen('menu'); state='menu'; }
+
+function updateHUD() {
+  if (mode === 'knight') {
+    document.getElementById('level-info').textContent = `Caballo · Nivel ${currentLevel}`;
+    document.getElementById('ability-box').textContent = `Muertes: ${deaths}`;
+    return;
+  }
+  document.getElementById('level-info').textContent = `Nivel ${currentLevel} · Peones vivos: ${pawns.length}`;
+  document.getElementById('ability-box').textContent = `${DIFF[difficulty].name} · Extra: ${extraLives} · Al frente: ${pawns[0] ? LETTERS[pawns[0].id] : '-'}`;
+}
+
+// gaps: [x, ancho] con plataforma móvil. walls: [x, ancho, altura en peones]. spikes: [x, altura]
+const LEVELS = [
+  {len:800,  walls:[[330,90,1]]},
+  {len:850,  walls:[[430,90,1]], spikes:[[260,0]]},
+  {len:900,  gaps:[[300,100]], walls:[[560,90,1]]},
+  {len:900,  walls:[[360,110,2]], spikes:[[580,0],[620,0]]},
+  {len:950,  gaps:[[320,100]], walls:[[560,120,1]], spikes:[[220,0],[620,1]]},
+  {len:950,  walls:[[280,70,1],[350,90,2]], spikes:[[560,0],[700,0]]},
+  {len:1100, gaps:[[260,100],[760,110]], walls:[[540,90,2]], spikes:[[440,0]]},
+  {len:1150, gaps:[[560,110]], walls:[[380,100,1],[800,90,2]], spikes:[[240,0],[280,0],[440,1]]},
+  {len:1200, gaps:[[500,120]], walls:[[300,90,2],[720,60,1],[780,60,2]], spikes:[[960,0],[1000,0]]},
+  {len:1400, gaps:[[470,110],[880,120]], walls:[[320,80,1],[680,100,2],[1120,80,1]], spikes:[[220,0],[740,2],[1050,0]]}
+];
+function generateLevel(n) {
+  const d = LEVELS[n-1], groundY = 420, platforms = [], movers = [];
+  let x = -320;
+  for (const [gx, gw] of d.gaps || []) {
+    platforms.push({x, y:groundY, w:gx - x, h:100});
+    const w = 80, range = (gw - w) / 2 + 8, origin = gx + (gw - w) / 2;
+    movers.push({x:origin, y:groundY - 4, w, h:18, vx:0.8 + n * 0.05, range, origin});
+    x = gx + gw;
+  }
+  platforms.push({x, y:groundY, w:d.len - x, h:100});
+  for (const [wx, w, h] of d.walls || [])
+    platforms.push({x:wx, y:groundY - h*24, w, h:h*24, wall:true});
+  const hazards = (d.spikes || []).map(([sx, h]) => ({x:sx, y:groundY - h*24 - 14, w:16, h:14, type:'spike'}));
+  return {length:d.len, platforms, hazards, movers, startX:40, startY:groundY - 24,
+    goalX:d.len - 80, goalY:groundY - 40};
+}
+
+const keys = {};
+let climbQueued = false;
+window.addEventListener('keydown', e => {
+  keys[e.code] = true;
+  if (e.code === 'Escape') { if (state === 'play') pauseGame(); else if (state === 'pause') resumeGame(); return; }
+  if (state !== 'play') return;
+  if (['Space','ArrowUp','ArrowDown','ArrowLeft','ArrowRight'].includes(e.code)) e.preventDefault();
+  if (!e.repeat && e.code === 'Space') climbQueued = true;
+  const idx = mode === 'pawn' && e.key.length === 1 ? LETTERS.indexOf(e.key.toUpperCase()) : -1;
+  if (idx !== -1) selectPawn(idx);
+});
+window.addEventListener('keyup', e => { keys[e.code] = false; });
+window.addEventListener('blur', () => { for (const k in keys) keys[k] = false; });
+
+// Cima de la pila de peones que hay al lado de p
+function onWallTop(q) {
+  return level.platforms.some(w => w.wall && q.x + q.w/2 >= w.x && q.x + q.w/2 <= w.x + w.w && Math.abs(q.y + q.h - w.y) < 3);
+}
+function supportOf(p) {
+  let cur = p;
+  for (let g = 0; g < 20; g++) {
+    const r = pawns.find(o => o !== cur && o.x < cur.x + cur.w && o.x + o.w > cur.x && Math.abs(cur.y + cur.h - o.y) < 3);
+    if (!r) break;
+    cur = r;
+  }
+  return [...level.platforms, ...level.movers].find(pl => cur.x < pl.x + pl.w && cur.x + cur.w > pl.x && Math.abs(cur.y + cur.h - pl.y) < 3) || null;
+}
+function stackTop(p) {
+  let top = null;
+  const sp = supportOf(p);
+  for (const q of pawns) {
+    if (q === p || Math.abs(q.x - p.x) > 24 || supportOf(q) !== sp) continue;
+    if (q.y > p.y + 12 || q.y < p.y - 72) continue;
+    if (!top || q.y < top.y) top = q;
+  }
+  return top;
+}
+function climb(p, q) {
+  Object.assign(p, {x:q.x, y:q.y - p.h, vy:0, onGround:true, ride:null});
+  playTone(320, 0.08, 'square', 0.08);
+}
+
+// Gravedad, muros y apoyo sobre plataformas u otros peones
+function step(p) {
+  if (p.ride) p.x += p.ride.vx;
+  p.x = Math.max(-300, p.x + p.vx);
+  let blocked = null;
+  for (const w of level.platforms) {
+    if (w.wall && rectOverlap(p, w)) {
+      p.x = p.x + p.w / 2 < w.x + w.w / 2 ? w.x - p.w : w.x + w.w;
+      blocked = w;
+    }
+  }
+  p.vy = Math.min(12, p.vy + 0.45);
+  p.y += p.vy;
+  p.onGround = false; p.ride = null;
+  for (const pl of [...level.platforms, ...level.movers, ...pawns]) {
+    if (pl !== p && rectOverlap(p, pl) && p.vy >= 0 && p.y + p.h - p.vy <= pl.y + 10) {
+      p.y = pl.y - p.h; p.vy = 0; p.onGround = true;
+      if (level.movers.includes(pl)) p.ride = pl;
+    }
+  }
+  return blocked;
+}
+
+function updatePawns(dt) {
+  const dir = keys['ArrowRight'] ? 1 : 0;
+  for (const m of level.movers) {
+    m.x += m.vx;
+    if (Math.abs(m.x - m.origin) > m.range) m.vx *= -1;
+  }
+  const lead = pawns[0];
+  if (climbQueued && lead.onGround) {
+    const q = stackTop(lead);
+    if (q && q.y <= lead.y + 4) climb(lead, q);
+  }
+  climbQueued = false;
+
+  // Primero el líder, luego el grupo en fila
+  lead.vx += (dir * SPEED - lead.vx) * 0.3;
+  if (!dir && Math.abs(lead.vx) < 0.05) lead.vx = 0;
+  step(lead);
+  let ahead = lead;
+  pawns.filter(p => p !== lead).sort((a, b) => (b.x - a.x) * (dir || 1)).forEach(p => {
+    const tv = Math.max(0, Math.min(SPEED + 0.8, (ahead.x - p.x - GAP) * 0.35));
+    p.vx += (tv - p.vx) * (tv > p.vx ? 0.35 : 0.8);
+    const wall = step(p);
+    // Ante un muro, usan de escalón a otro peón (nunca a uno ya subido en el muro)
+    if (wall && p.onGround) {
+      const q = stackTop(p);
+      if (q && q.y <= wall.y + 1) climb(p, q);
+      else if (lead.x > wall.x + wall.w && !pawns.some(o => o !== p && o.x < p.x - 3)) p.stuck = true;
+    }
+    if ((lead.x - p.x) * (dir || 1) >= 0) ahead = p;
+  });
+
+  // Pinchos y hoyos: la primera muerte se perdona; las siguientes son permanentes.
+  pawns = pawns.filter(p => {
+    const i = level.hazards.findIndex(h => rectOverlap(p, h));
+    if (i >= 0) {
+      level.hazards.splice(i, 1);
+      spawnParticles(p.x + 8, p.y + 12, 12, '#f44');
+    } else if (p.y <= H + 50) return true;
+    addDeath();
+    playTone(140, 0.2, 'sawtooth', 0.15);
+    if (extraLives > 0) {
+      extraLives--;
+      Object.assign(p, {x: level.startX - p.id * GAP, y: level.startY, vx: 0, vy: 0, onGround: true, ride: null, stuck: false});
+      return true;
+    }
+    survivingPawnIds = survivingPawnIds.filter(id => id !== p.id);
+    return false;
+  });
+  updateHUD();
+  if (!pawns.length) { die(); return; }
+  const front = pawns[0];
+  if (front.x > level.goalX) { completeLevel(); return; }
+
+  camera.x = Math.max(-300, Math.min(Math.max(0, level.length - W), front.x - W * 0.45));
+  document.getElementById('prog').style.width = Math.max(0, Math.min(100, front.x / level.goalX * 100)) + '%';
+}
+
+function rectOverlap(a, b) {
+  return a.x < b.x + b.w && a.x + a.w > b.x && a.y < b.y + b.h && a.y + a.h > b.y;
+}
+
+function update(dt) {
+  if (state === 'cut') { stepParticles(dt); return; }
+  if (state !== 'play' || paused) return;
+  if (lvlStat) lvlStat.t += dt;
+  if (run) run.frames++; // 60 pasos = 1 s de juego
+  if (mode === 'knight') updateKnight(); else updatePawns(dt);
+  particles.forEach(pt => { pt.x += pt.vx; pt.y += pt.vy; pt.life -= dt; });
+  particles = particles.filter(pt => pt.life > 0);
+}
+
+function die() {
+  playTone(80, 0.4, 'sawtooth', 0.2);
+  screenShake = 0.25;
+  document.getElementById('death-msg').textContent = mode === 'knight' ? 'EL CABALLO HA CAÍDO' : 'TODOS MURIERON';
+  document.getElementById('death-sub').textContent = mode === 'knight' ? 'Vuelve a intentarlo.' : 'No queda ningún peón.';
+  showScreen('death');
+  state = 'death';
+}
+
+function completeLevel() {
+  recordLevel();
+  if (mode === 'pawn') survivingPawnIds = survivingPawnIds.filter(id => !(pawns.find(p => p.id === id) || {}).stuck);
+  if (mode === 'pawn' && currentLevel === 10) { run = null; startCutscene(); return; }
+  playTone(520, 0.1); setTimeout(() => playTone(660, 0.12), 90);
+  document.getElementById('win-stats').textContent = `Tiempo: ${lvlStat ? lvlStat.t.toFixed(1) : '0.0'}s · Muertes: ${lvlStat ? lvlStat.deaths : 0}`;
+  document.getElementById('win-title').textContent = (mode === 'knight' && currentLevel === 10) ? 'CABALLO COMPLETADO' : 'NIVEL COMPLETADO';
+  document.getElementById('next-btn').style.display = currentLevel < 10 ? 'inline-block' : 'none';
+  showScreen('win');
+  state = 'win';
+}
+
+function spawnParticles(x, y, n, col) {
+  for (let i = 0; i < n; i++) particles.push({x, y, vx: (Math.random()-0.5)*5, vy: (Math.random()-1)*4, life: 0.5, col});
+}
+
+const camera = {x: 0, y: 0};
+
+function draw() {
+  ctx.fillStyle = '#0c0c10';
+  ctx.fillRect(0, 0, W, H);
+  if (state === 'intro') { drawIntro(performance.now()); return; }
+  if (!['play','death','win','pause','cut'].includes(state)) return;
+  if (mode === 'knight') { drawKnightWorld(); return; }
+
+  ctx.save();
+  ctx.translate(-camera.x, -camera.y);
+
+  for (const pl of level.platforms) {
+    ctx.fillStyle = pl.wall ? '#5a5a6e' : '#2a2a32';
+    ctx.fillRect(pl.x, pl.y, pl.w, pl.h);
+  }
+  for (const m of level.movers) {
+    ctx.fillStyle = '#3a3a48';
+    ctx.fillRect(m.x, m.y, m.w, m.h);
+  }
+
+  for (const h of level.hazards) {
+    ctx.fillStyle = '#e22';
+    ctx.beginPath();
+    ctx.moveTo(h.x, h.y + h.h);
+    ctx.lineTo(h.x + h.w / 2, h.y);
+    ctx.lineTo(h.x + h.w, h.y + h.h);
+    ctx.fill();
+  }
+
+  ctx.fillStyle = '#fff';
+  ctx.fillRect(level.goalX, level.goalY, 6, 40);
+  ctx.beginPath();
+  ctx.moveTo(level.goalX + 6, level.goalY);
+  ctx.lineTo(level.goalX + 22, level.goalY + 10);
+  ctx.lineTo(level.goalX + 6, level.goalY + 20);
+  ctx.fill();
+
+  // Peones con animación de pasos, balanceo y aterrizaje.
+  for (let k = pawns.length - 1; k >= 0; k--) {
+    const p = pawns[k];
+    if (state === 'cut' && cutLanded() && cutVictims.includes(p)) continue;
+    const x = p.x + p.w/2, y = p.y + p.h;
+    const moving = Math.abs(p.vx) > 0.15;
+    const phase = performance.now()/105 + p.id*0.72;
+    const bob = moving ? Math.abs(Math.sin(phase))*2.2 : Math.sin(performance.now()/420+p.id)*0.45;
+    const tilt = moving ? Math.sin(phase)*0.075 : 0;
+    const sx = moving ? 1 + Math.sin(phase*2)*0.045 : 1;
+    const sy = moving ? 1 - Math.sin(phase*2)*0.045 : 1;
+    ctx.save(); ctx.translate(x,y-bob); ctx.rotate(tilt); ctx.scale(sx,sy);
+    drawPawn(ctx,-15,-39,30,40,LETTERS[p.id],k===0); ctx.restore();
+    if (k===0) { ctx.strokeStyle='rgba(255,34,68,.85)'; ctx.lineWidth=1.5; ctx.strokeRect(x-18,p.y-5,36,34); }
+  }
+
+  for (const pt of particles) {
+    ctx.globalAlpha = pt.life * 2;
+    ctx.fillStyle = pt.col;
+    ctx.fillRect(pt.x - 2, pt.y - 2, 4, 4);
+  }
+  ctx.globalAlpha = 1;
+  ctx.restore();
+  if (state === 'cut') drawCutExtras();
+}
+
+function drawPawn(c,x,y,w,h,letter,leader=false) {
+  c.save(); c.translate(x,y); c.scale(w/40,h/54);
+  c.lineJoin='round'; c.lineCap='round';
+  c.shadowColor=leader?'rgba(255,55,80,.45)':'rgba(0,0,0,.35)'; c.shadowBlur=leader?9:4;
+  c.fillStyle='#f5f2e9'; c.strokeStyle='#aaa7a0'; c.lineWidth=2.2;
+  c.beginPath(); c.arc(20,9,8,0,Math.PI*2);
+  c.moveTo(15,17); c.lineTo(15,21); c.lineTo(11,23); c.lineTo(11,27);
+  c.lineTo(7,29); c.lineTo(7,32); c.lineTo(12,34); c.lineTo(13,39);
+  c.bezierCurveTo(12,45,7,48,5,50); c.lineTo(35,50);
+  c.bezierCurveTo(33,48,28,45,27,39); c.lineTo(28,34); c.lineTo(33,32);
+  c.lineTo(33,29); c.lineTo(29,27); c.lineTo(29,23); c.lineTo(25,21);
+  c.lineTo(25,17); c.closePath(); c.fill(); c.stroke();
+  c.beginPath(); c.moveTo(13,20); c.lineTo(27,20); c.moveTo(9,27); c.lineTo(31,27);
+  c.moveTo(6,32); c.lineTo(34,32); c.moveTo(12,35); c.lineTo(28,35);
+  c.moveTo(4,49); c.lineTo(36,49); c.moveTo(3,52); c.lineTo(37,52); c.stroke();
+  c.shadowBlur=0; c.fillStyle='#151218'; c.textAlign='center'; c.textBaseline='middle';
+  c.font='bold 13px "UnifrakturCook","Old English Text MT",serif';
+  if(letter) c.fillText(letter,20,42);
+  c.restore();
+}
+function drawIntro(now) {
+  drawIntroBase(now);
+  const a = introFade ? Math.max(0, 1 - (now - introStart) / 1000) : 0;
+  if (a > 0) { ctx.fillStyle = `rgba(0,0,0,${a})`; ctx.fillRect(0, 0, W, H); }
+}
+function drawIntroBase(now) {
+  const t=(now-introStart)/1000, groundY=405;
+  const fall=Math.min(1,t/1.45), eased=1-Math.pow(1-fall,3);
+  const y=-70+eased*(groundY+70), landing=Math.max(0,1-Math.abs(t-1.45)/0.28);
+  ctx.save(); ctx.translate(W/2,y); ctx.rotate(t<1.45?Math.sin(t*7)*0.08:0);
+  ctx.scale(1+landing*0.2,1-landing*0.22);
+  if(mode==='knight') drawKnight(ctx,-40,-54,80,108,1); else drawPawn(ctx,-40,-54,80,108,t>=1.9?'A':'',true); ctx.restore();
+  if(t>1.15){ctx.fillStyle='rgba(0,0,0,.42)';ctx.beginPath();ctx.ellipse(W/2,groundY+5,38+landing*12,7,0,0,Math.PI*2);ctx.fill();}
+  if(t>=1.9&&!introLetterReady){
+    introLetterReady=true;
+    document.getElementById('intro-hint').textContent=mode==='knight'?'¡Ha llegado el caballo! Lee los controles y empieza cuando quieras.':'¡Ha nacido A! Lee las reglas y empieza cuando quieras.';
+    const btn=document.getElementById('intro-start');btn.disabled=false;btn.textContent='EMPEZAR NIVEL 1';
+  }
+}
+function showPiece(i) {
+  document.querySelectorAll('.piece').forEach((d, k) => d.hidden = k !== i);
+}
+
+function buildSelect() {
+  const cont = document.getElementById('worlds');
+  cont.innerHTML = '';
+  const dr = document.createElement('div'); dr.style.cssText = 'text-align:center;margin:.4rem';
+  for (const d of ['easy', 'normal', 'hard']) {
+    const b = document.createElement('button'); b.className = 'btn small' + (difficulty === d ? ' current' : '');
+    b.textContent = DIFF[d].name; b.onclick = () => { difficulty = d; store('dc-diff', d); buildSelect(); };
+    dr.appendChild(b);
+  }
+  cont.appendChild(dr);
+  const g = document.createElement('div'); g.className = 'grid';
+  for (let i = 1; i <= 10; i++) {
+    const btn = document.createElement('button');
+    btn.className = 'level-btn';
+    btn.textContent = i;
+    btn.onclick = () => playPawn(i, false);
+    g.appendChild(btn);
+  }
+  cont.appendChild(g);
+  const h3 = document.createElement('h3'); h3.style.cssText = 'letter-spacing:0.2em;margin-top:1rem;text-align:center'; h3.textContent = 'CABALLO';
+  cont.appendChild(h3);
+  const g2 = document.createElement('div'); g2.className = 'grid';
+  for (let i = 1; i <= 10; i++) {
+    const btn = document.createElement('button');
+    btn.className = 'level-btn'; btn.textContent = i;
+    btn.onclick = () => startGame(i, i === 1, 'knight');
+    g2.appendChild(btn);
+  }
+  cont.appendChild(g2);
+}
+let run = null, playerName = '', scores = {};
+try { playerName = localStorage.getItem('dc-name') || ''; scores = JSON.parse(localStorage.getItem('dc-scores')) || {}; } catch (e) {}
+function store(k, v) { try { localStorage.setItem(k, v); } catch (e) {} }
+let accounts = {};
+try { accounts = JSON.parse(localStorage.getItem('dc-accounts')) || {}; } catch (e) {}
+function hashPass(s) {
+  let h1 = 0xdeadbeef, h2 = 0x41c6ce57;
+  const t = 'devil-chess:' + s;
+  for (let i = 0; i < t.length; i++) { const c = t.charCodeAt(i); h1 = Math.imul(h1 ^ c, 2654435761); h2 = Math.imul(h2 ^ c, 1597334677); }
+  h1 = Math.imul(h1 ^ (h1 >>> 16), 2246822507) ^ Math.imul(h2 ^ (h2 >>> 13), 3266489909);
+  h2 = Math.imul(h2 ^ (h2 >>> 16), 2246822507) ^ Math.imul(h1 ^ (h1 >>> 13), 3266489909);
+  return (h2 >>> 0).toString(16) + (h1 >>> 0).toString(16);
+}
+const legacyName = playerName;
+let authMode = 'login';
+function legacyExists(k) {
+  return legacyName.toLowerCase() === k || runs.some(r => r.name.toLowerCase() === k) || Object.values(records).some(m => Object.values(m).some(l => l[k]));
+}
+function authStart(m) {
+  authMode = m;
+  document.getElementById('auth-title').textContent = m === 'login' ? 'INICIAR SESIÓN' : 'CREAR USUARIO';
+  document.getElementById('name-input').value = ''; document.getElementById('pass-input').value = '';
+  document.getElementById('auth-error').textContent = '';
+  showScreen('authform');
+}
+function authSubmit() {
+  const n = document.getElementById('name-input').value.trim(), p = document.getElementById('pass-input').value;
+  const err = t => document.getElementById('auth-error').textContent = t;
+  if (!n || !p) return err('Escribe tu nombre y tu contraseña.');
+  const k = n.toLowerCase();
+  if (authMode === 'register') {
+    if (accounts[k]) return err('Ese usuario ya existe.');
+    if (p.length < 4) return err('La contraseña necesita 4 caracteres o más.');
+    accounts[k] = {name: n, hash: hashPass(p)};
+    store('dc-accounts', JSON.stringify(accounts));
+  } else if (!accounts[k]) {
+    if (!legacyExists(k)) return err('Ese usuario no existe en este dispositivo. Pulsa ATRÁS y elige NO para crearlo.');
+    if (p.length < 4) return err('Es tu primera vez con contraseña: elige una de 4 o más caracteres.');
+    accounts[k] = {name: legacyName.toLowerCase() === k ? legacyName : n, hash: hashPass(p)};
+    store('dc-accounts', JSON.stringify(accounts));
+  } else if (accounts[k].hash !== hashPass(p)) return err('Contraseña incorrecta.');
+  playerName = accounts[k].name; store('dc-name', playerName);
+  document.getElementById('menu-player').textContent = `Jugador: ${playerName}`;
+  showScreen('menu');
+}
+function logout() { playerName = ''; store('dc-name', ''); document.getElementById('menu-player').textContent = ''; showScreen('name'); }
+let runs = [];
+try { runs = JSON.parse(localStorage.getItem('dc-runs')) || []; } catch (e) {}
+let records = {};
+try { records = JSON.parse(localStorage.getItem('dc-records')) || {}; } catch (e) {}
+function recordLevel() {
+  if (!lvlStat || !playerName) return;
+  runs.push({name: playerName, mode: lvlStat.mode, diff: lvlStat.diff, level: lvlStat.level, time: lvlStat.t, deaths: lvlStat.deaths, ts: Date.now()});
+  if (runs.length > 1000) runs = runs.slice(-1000);
+  store('dc-runs', JSON.stringify(runs));
+  const m = (records[lvlStat.mode] = records[lvlStat.mode] || {});
+  const l = (m[lvlStat.level] = m[lvlStat.level] || {});
+  const k = playerName.toLowerCase(), old = l[k];
+  l[k] = {name: playerName, time: Math.min(lvlStat.t, old ? old.time : Infinity), deaths: Math.min(lvlStat.deaths, old ? old.deaths : Infinity)};
+  store('dc-records', JSON.stringify(records));
+}
+function renameRecords(oldN, newN) {
+  runs.forEach(r => { if (r.name.toLowerCase() === oldN.toLowerCase()) r.name = newN; });
+  store('dc-runs', JSON.stringify(runs));
+  const ok = oldN.toLowerCase(), nk = newN.toLowerCase();
+  for (const m of Object.values(records)) for (const l of Object.values(m)) {
+    const e = l[ok]; if (!e) continue;
+    delete l[ok];
+    const t = l[nk];
+    l[nk] = {name: newN, time: Math.min(e.time, t ? t.time : Infinity), deaths: Math.min(e.deaths, t ? t.deaths : Infinity)};
+  }
+  store('dc-records', JSON.stringify(records));
+}
+function saveScore(r) {
+  const k = '$' + playerName, old = scores[k], time = r.frames / 60;
+  scores[k] = {name:playerName, deaths:Math.min(r.deaths, old ? old.deaths : Infinity), time:Math.min(time, old ? old.time : Infinity)};
+  store('dc-scores', JSON.stringify(scores));
+}
+let rk = {piece: null, diff: null, level: null};
+function buildRanking() { rk = {piece: null, diff: null, level: null}; renderRanking(); }
+function rkPiece(p) { rk = {piece: p, diff: null, level: null}; renderRanking(); }
+function rkDiff(d) { rk = {piece: 'pawn', diff: d, level: null}; renderRanking(); }
+function renderRanking() {
+  document.getElementById('player').textContent = `Jugador: ${playerName}`;
+  for (const p of ['pawn', 'knight']) document.getElementById('rk-' + p).classList.toggle('current', rk.piece === p);
+  document.getElementById('rk-diffs').style.display = rk.piece === 'pawn' ? 'block' : 'none';
+  for (const d of ['easy', 'normal', 'hard']) document.getElementById('rk-' + d).classList.toggle('current', rk.diff === d);
+  const lv = document.getElementById('rk-levels');
+  const showLv = rk.piece === 'knight' || (rk.piece === 'pawn' && rk.diff);
+  lv.style.display = showLv ? 'flex' : 'none';
+  lv.replaceChildren(...Array.from({length: 10}, (_, i) => {
+    const b = document.createElement('button');
+    b.className = 'level-btn' + (rk.level === i + 1 ? ' current' : '');
+    b.textContent = i + 1;
+    b.onclick = () => { rk.level = i + 1; renderRanking(); };
+    return b;
+  }));
+  const box = document.getElementById('rk-box');
+  const open = !!(showLv && rk.level);
+  box.style.display = open ? 'block' : 'none';
+  if (!open) return;
+  document.getElementById('rk-title').textContent = `${rk.piece === 'pawn' ? '♟ PEÓN · ' + DIFF[rk.diff].name : '♞ CABALLO'} · NIVEL ${rk.level}`;
+  const me = playerName.toLowerCase();
+  const data = runs.filter(r => r.mode === rk.piece && r.level === rk.level && (rk.piece === 'knight' || (r.diff || 'hard') === rk.diff) && r.name.toLowerCase() === me);
+  for (const [key, other, unit] of [['time', 'deaths', ' s'], ['deaths', 'time', ' muertes']]) {
+    const top = [...data].sort((a, b) => a[key] - b[key] || a[other] - b[other]).slice(0, 10);
+    document.getElementById('rank-' + key).replaceChildren(...(top.length ? top : [null]).map((e, i) => {
+      const li = document.createElement('li');
+      const base = e ? `${key === 'time' ? e.time.toFixed(1) : e.deaths}${unit}` : 'Sin partidas todavía';
+      li.textContent = base;
+      if (e) {
+        li.style.cursor = 'pointer';
+        const when = new Date(e.ts).toLocaleString('es-ES', {dateStyle: 'short', timeStyle: 'short'});
+        let open = false;
+        li.onclick = () => { open = !open; li.textContent = open ? `${base} · ${when}` : base; };
+      }
+      return li;
+    }));
+  }
+}
+
+// Controles táctiles
+const touch = document.getElementById('touch');
+const isTouch = 'ontouchstart' in window || navigator.maxTouchPoints > 0;
+function hold(btn, down, up) {
+  btn.addEventListener('pointerdown', e => { e.preventDefault(); btn.classList.add('on'); down(); });
+  for (const ev of ['pointerup','pointercancel','pointerleave'])
+    btn.addEventListener(ev, () => { btn.classList.remove('on'); if (up) up(); });
+}
+hold(document.getElementById('t-right'), () => keys.ArrowRight = true, () => keys.ArrowRight = false);
+hold(document.getElementById('t-up'), () => climbQueued = true);
+hold(document.getElementById('t-ca'), () => keys.KeyA = true, () => keys.KeyA = false);
+hold(document.getElementById('t-cd'), () => keys.KeyD = true, () => keys.KeyD = false);
+hold(document.getElementById('t-left'), () => keys.ArrowLeft = true, () => keys.ArrowLeft = false);
+const letterButtons = LETTERS.map((letter, id) => {
+  const b = document.createElement('button');
+  b.textContent = letter;
+  hold(b, () => selectPawn(id));
+  document.getElementById('letters').appendChild(b);
+  return b;
+});
+touch.addEventListener('contextmenu', e => e.preventDefault());
+function updateTouch() {
+  const show = isTouch && state === 'play';
+  touch.style.display = show ? 'grid' : 'none';
+  touch.classList.toggle('k', mode === 'knight');
+  if (!show) { if (isTouch) { keys.ArrowRight = false; keys.ArrowLeft = false; keys.KeyA = false; keys.KeyD = false; } return; }
+  if (mode === 'pawn') letterButtons.forEach((b, id) => b.disabled = !pawns.some(p => p.id === id));
+}
+
+const origShow = showScreen;
+showScreen = function(id) {
+  if (id === 'select') buildSelect();
+  if (id === 'ranking') buildRanking();
+  if (id === 'controls') showPiece(0);
+  origShow(id);
+};
+
+
+// ===================== CABALLO =====================
+let knight = null, cutStart = 0, cutVictims = [], cutWall = null, cutLandedFlag = false, introFade = false;
+const KW = 22, KH = 28, CORR_H = 240;
+const PAWN_RULES = document.getElementById('intro-rules').innerHTML;
+const KNIGHT_RULES = `
+  <p><b>← →</b> Mover.</p>
+  <p><b>ESPACIO</b> Saltar. Avanzas un poco hacia donde miras.</p>
+  <p><b>A / D</b> Junto a una pared, mantén A (pared izquierda) o D (pared derecha) para pegarte. Si sueltas la tecla, caes.</p>
+  <p><b>SALTO DE PARED</b> Si mantienes la flecha correcta en cada pared (izquierda o derecha; A / D) y estás en esa pared, al darle a Espacio subirás por esa pared.</p>
+  <p><b>SIERRAS, PINCHOS Y HOYOS</b> Los hoyos de la pared tienen pinchos: si entras, mueres. Llega a la bandera.</p>`;
+function setIntroText() {
+  const k = mode === 'knight';
+  document.getElementById('intro-title').textContent = k ? 'EL CABALLO' : 'ANTES DE EMPEZAR';
+  document.getElementById('intro-lead').textContent = k ? 'Los peones han caído. Ahora queda una sola pieza: la que salta.' : 'Una pieza. Dieciséis peones. Cada sacrificio cuenta.';
+  document.getElementById('intro-rules').innerHTML = k ? KNIGHT_RULES : PAWN_RULES;
+  document.getElementById('intro-hint').textContent = k ? 'Observa cómo cae el caballo...' : 'Observa cómo llega tu primer peón...';
+  const b = document.getElementById('intro-start'); b.disabled = true; b.textContent = 'ESPERA...';
+}
+function stepParticles(dt) {
+  particles.forEach(pt => { pt.x += pt.vx; pt.y += pt.vy; pt.life -= dt; });
+  particles = particles.filter(pt => pt.life > 0);
+}
+
+// --- Escena: el muro cae sobre los peones restantes, pantalla negra, llega el caballo ---
+function cutLanded() { return (performance.now() - cutStart) / 1000 > 1.05; }
+function startCutscene() {
+  state = 'cut'; cutStart = performance.now(); cutLandedFlag = false;
+  document.querySelectorAll('.screen').forEach(s => s.classList.remove('active'));
+  document.getElementById('hud').style.display = 'none';
+  const lead = pawns[0]; cutVictims = pawns.slice(1); cutWall = null;
+  if (cutVictims.length) {
+    const minX = Math.min(...cutVictims.map(p => p.x)) - 6;
+    const maxX = Math.min(Math.max(...cutVictims.map(p => p.x + p.w)) + 6, lead.x - 1);
+    const x = Math.min(minX, maxX - 30);
+    cutWall = {x, w: maxX - x, h: 150};
+  }
+}
+function drawCutExtras() {
+  const t = (performance.now() - cutStart) / 1000;
+  if (cutWall && t >= 0.5) {
+    const p = Math.min(1, (t - 0.5) / 0.55), y = -180 + 450 * p * p;
+    ctx.save(); ctx.translate(-camera.x, 0);
+    ctx.fillStyle = '#5a5a6e'; ctx.fillRect(cutWall.x, y, cutWall.w, cutWall.h);
+    ctx.strokeStyle = '#8a8aa0'; ctx.lineWidth = 2; ctx.strokeRect(cutWall.x, y, cutWall.w, cutWall.h);
+    ctx.restore();
+  }
+  if (!cutLandedFlag && t > 1.05) {
+    cutLandedFlag = true;
+    cutVictims.forEach(p => spawnParticles(p.x + 8, p.y + 14, 14, '#c22'));
+    if (cutVictims.length) playTone(60, 0.5, 'sawtooth', 0.25);
+  }
+  const a = Math.max(0, Math.min(1, (t - 2.4) / 1.2));
+  if (a > 0) { ctx.fillStyle = `rgba(0,0,0,${a})`; ctx.fillRect(0, 0, W, H); }
+  if (t >= 4.4) startKnightIntro();
+}
+function startKnightIntro() {
+  mode = 'knight'; currentLevel = 1; deaths = 0; run = null; introFade = true;
+  setIntroText();
+  introStart = performance.now(); introLetterReady = false;
+  showScreen('intro');
+}
+
+// --- Niveles del caballo ---
+const KN = [
+  {w:130, h:900, f:b => {}},
+  {w:130, h:1300, f:b => { b.wl(300,70); b.wr(560,70); b.wl(820,70); b.wr(1000,70); }},
+  {w:130, h:1800, f:b => { for (let i = 0; i < 7; i++) { const a = 200 + i * 190; if (i % 2 === 0) b.wl(a, 140); else b.wr(a, 140); } }},
+  {w:130, h:2150, f:b => { b.wl(260,150); b.beam(560,'L',60); b.wr(660,150); b.beam(960,'R',60); b.wl(1060,150);
+    b.beam(1330,'L',60); b.wr(1430,150); b.beam(1730,'R',60); b.wl(1830,150); }},
+  {w:130, h:1700, f:b => { b.wr(180,70); b.beam(420,'L',56); b.wl(520,130); b.wr(640,60); b.beam(780,'R',56); b.wr(880,130); b.wl(1000,60); b.beam(1120,'L',50); b.wl(1200,90); b.wr(1340,100); }},
+  {w:130, h:1500, f:b => { b.sawH(250,1.4); b.sawH(450,1.5); b.sawV('L',560,760,1.4); b.sawH(880,1.5); b.sawV('R',960,1120,1.5); b.sawH(1180,1.6); }},
+  {w:140, h:1700, f:b => { b.wl(200,70); b.sawH(330,1.8); b.wr(430,80); b.sawH(560,2.0); b.sawV('L',650,820,1.8); b.wl(900,80); b.sawH(990,2.1); b.wr(1080,80); b.sawH(1170,2.2); b.sawV('R',1210,1320,2.0); b.sawH(1400,2.2); }},
+  {w:150, h:1700, f:b => { b.hl(250,110); b.sawH(420,1.6); b.hr(520,110); b.sawV('R',650,820,1.6); b.hl(760,110); b.sawH(940,1.7);
+    b.hr(1020,110); b.sawV('L',1120,1300,1.7); b.hl(1200,110); b.sawH(1380,1.8); }},
+  {w:150, h:1900, f:b => { b.wl(220,70); b.hr(320,110); b.sawH(470,2.0); b.wr(560,80); b.hl(660,110); b.sawV('L',760,920,2.0); b.sawH(1000,2.1);
+    b.hr(1100,110); b.wl(1220,80); b.sawH(1320,2.2); b.hl(1420,110); b.sawV('R',1540,1680,2.2); }},
+  {w:150, h:2300, f:b => { for (let a = 200, i = 0; a <= 1700; a += 300, i++) {
+      if (i % 2 === 0) { b.wl(a,80); b.hr(a+100,110); b.sawH(a+230,2.6); }
+      else { b.wr(a,80); b.hl(a+100,110); b.sawV(i % 4 === 1 ? 'L' : 'R', a+170, a+290, 2.6); } } }}
+];
+const HOLE_D = 40;
+function generateKnightLevel(n) {
+  const sp0 = KN[n-1], W_ = sp0.w, H_ = sp0.h, sx0 = 0, sx1 = W_, top = -H_, BIG = 600;
+  const L = {solids:[], spikes:[], saws:[], holes:[], W:W_, H:H_, cl:0, sx0, sx1, top, deathY:160};
+  const S = (x,y,w,h) => L.solids.push({x,y,w,h});
+  S(-BIG,0,sx1+2*BIG,300);
+  S(sx0,top-400,W_,400);
+  S(sx0,top+160,56,14);
+  L.goal = {x:sx0+10, y:top+160-44, w:30, h:44};
+  const sawAdd = (ax,ay,bx,by,s,r=13) => {
+    const d = Math.hypot(bx-ax,by-ay);
+    s *= 0.75; r = 11;
+    L.saws.push({ax,ay,bx,by,d,s,r,p:d*((L.saws.length*0.37)%1),dir:1,x:ax,y:ay,a:0});
+  };
+  const b = {
+    wl:(alt,h) => { h = Math.round(h*0.65); L.spikes.push({x:sx0,y:-alt-h,w:13,h,d:'r'}); },
+    wr:(alt,h) => { h = Math.round(h*0.65); L.spikes.push({x:sx1-13,y:-alt-h,w:13,h,d:'l'}); },
+    hl:(alt,h) => L.holes.push({side:-1, x:sx0-HOLE_D, y:-alt-h, w:HOLE_D, h}),
+    hr:(alt,h) => L.holes.push({side:1, x:sx1, y:-alt-h, w:HOLE_D, h}),
+    beam:(alt,side,gap) => { gap += 30; const bw = W_-gap, bx = side==='L' ? sx0 : sx0+gap; S(bx,-alt-14,bw,14); L.spikes.push({x:bx,y:-alt,w:bw,h:10,d:'d'}); },
+    sawH:(alt,s) => sawAdd(sx0+15,-alt,sx1-15,-alt,s),
+    sawV:(side,a0,a1,s) => { const x = side==='L' ? sx0+15 : sx1-15; sawAdd(x,-a0,x,-a1,s); }
+  };
+  sp0.f(b);
+  const yTop = top - 400, yBot = 300;
+  for (const side of [-1, 1]) {
+    const hs = L.holes.filter(h => h.side === side).sort((a,c) => a.y - c.y);
+    const sx = side < 0 ? sx0 - HOLE_D : sx1;
+    const bigX = side < 0 ? sx0 - BIG : sx1 + HOLE_D;
+    S(bigX, yTop, BIG - (side < 0 ? HOLE_D : 0), yBot - yTop);
+    let y = yTop;
+    for (const h of hs) { if (h.y > y) S(sx, y, HOLE_D, h.y - y); y = h.y + h.h; }
+    S(sx, y, HOLE_D, yBot - y);
+  }
+  L.startX = sx0 + W_/2 - KW/2; L.startY = -KH;
+  L.camMaxX = sx0 + W_/2 - W/2; L.camMinX = L.camMaxX;
+  return L;
+}
+function makeKnight(L) {
+  return {x:L.startX, y:L.startY, w:KW, h:KH, vx:0, vy:0, onGround:false, face:1, jbuf:0, coyote:0, wallT:0, wallSide:0, lock:0, noCling:0, clinging:false, squash:0};
+}
+function killKnight() {
+  const k = knight;
+  addDeath(); spawnParticles(k.x + 11, k.y + 14, 20, '#f44');
+  playTone(140, 0.2, 'sawtooth', 0.15);
+  updateHUD(); die();
+}
+function updateKnight() {
+  const k = knight, L = level;
+  const dir = (keys.ArrowRight ? 1 : 0) - (keys.ArrowLeft ? 1 : 0);
+  for (const s of L.saws) {
+    s.p += s.dir * s.s;
+    if (s.p > s.d) { s.p = s.d; s.dir = -1; } else if (s.p < 0) { s.p = 0; s.dir = 1; }
+    s.x = s.ax + (s.bx - s.ax) * s.p / s.d; s.y = s.ay + (s.by - s.ay) * s.p / s.d; s.a += 0.3;
+  }
+  if (climbQueued) { k.jbuf = 7; climbQueued = false; } else if (k.jbuf > 0) k.jbuf--;
+  if (dir) k.face = dir;
+  if (k.lock > 0) k.lock--;
+  if (k.onGround) k.coyote = 6; else if (k.coyote > 0) k.coyote--;
+  let wd = 0, wallSolid = null;
+  if (!k.onGround) {
+    const pl = {x:k.x-9, y:k.y+3, w:9, h:k.h-6}, pr = {x:k.x+k.w, y:k.y+3, w:9, h:k.h-6};
+    const sl = L.solids.find(s => rectOverlap(pl, s)), sr = L.solids.find(s => rectOverlap(pr, s));
+    if (sl && keys.KeyA) { wd = -1; wallSolid = sl; }
+    else if (sr && keys.KeyD) { wd = 1; wallSolid = sr; }
+    else if (sl) { wd = -1; wallSolid = sl; } else if (sr) { wd = 1; wallSolid = sr; }
+  }
+  if (wd) { k.wallT = 7; k.wallSide = wd; } else if (k.wallT > 0) k.wallT--;
+  if (k.noCling > 0) k.noCling--;
+  k.clinging = wd !== 0 && ((wd < 0 && keys.KeyA) || (wd > 0 && keys.KeyD)) && k.lock <= 0 && k.noCling <= 0;
+  if (k.clinging && wallSolid) k.x = wd < 0 ? wallSolid.x + wallSolid.w : wallSolid.x - k.w;
+  if (k.jbuf > 0) {
+    if (k.coyote > 0) {
+      k.vy = -11.2; k.vx = dir ? dir * 3.6 : k.face * 1.5; k.coyote = 0; k.jbuf = 0; k.onGround = false; k.squash = -0.2;
+      playTone(420, 0.08, 'square', 0.06);
+    } else if (k.wallT > 0) {
+      const same = (k.wallSide < 0 && keys.KeyA) || (k.wallSide > 0 && keys.KeyD) || dir === k.wallSide;
+      k.vy = -11.4; k.jbuf = 0; k.clinging = false; k.wallT = 0;
+      if (same) { k.vx = k.wallSide * 1.5; k.face = k.wallSide; k.noCling = 12; }
+      else { k.vx = -k.wallSide * 4.4; k.face = -k.wallSide; k.lock = 9; }
+      playTone(520, 0.08, 'square', 0.06);
+    }
+  }
+  if (k.onGround) k.vx += (dir * 3.1 - k.vx) * 0.4;
+  else if (k.lock <= 0) { if (dir) k.vx += (dir * 3.2 - k.vx) * 0.08; else k.vx *= 0.985; }
+  k.vy = Math.min(11, k.vy + 0.5);
+  if (k.clinging) { k.vy = 0; k.vx = 0; }
+  k.x += k.vx;
+  for (const s of L.solids) if (rectOverlap(k, s)) { if (k.vx > 0) k.x = s.x - k.w; else if (k.vx < 0) k.x = s.x + s.w; k.vx = 0; }
+  const fallV = k.vy, was = k.onGround;
+  k.y += k.vy; k.onGround = false;
+  for (const s of L.solids) if (rectOverlap(k, s)) {
+    if (k.vy > 0) { k.y = s.y - k.h; k.onGround = true; } else if (k.vy < 0) k.y = s.y + s.h;
+    k.vy = 0;
+  }
+  if (k.onGround && !was && fallV > 3) { k.squash = Math.min(0.3, fallV * 0.03); playTone(150, 0.05, 'triangle', 0.05); }
+  k.squash *= 0.85;
+
+  const hb = {x:k.x+3, y:k.y+3, w:k.w-6, h:k.h-5};
+  for (const h of L.spikes) if (rectOverlap(hb, {x:h.x+4, y:h.y+4, w:Math.max(2,h.w-8), h:Math.max(2,h.h-7)})) { killKnight(); return; }
+  for (const s of L.saws) {
+    const cx = Math.max(hb.x, Math.min(s.x, hb.x + hb.w)), cy = Math.max(hb.y, Math.min(s.y, hb.y + hb.h));
+    if (Math.hypot(s.x - cx, s.y - cy) < s.r - 4) { killKnight(); return; }
+  }
+  for (const h of L.holes) if (rectOverlap(hb, {x:h.x+3, y:h.y+3, w:h.w-6, h:h.h-6})) { killKnight(); return; }
+  if (k.y > L.deathY) { killKnight(); return; }
+  if (rectOverlap(k, L.goal)) { completeLevel(); return; }
+
+  const tx = Math.max(L.camMinX, Math.min(L.camMaxX, k.x + k.w/2 - W/2));
+  camera.x += (tx - camera.x) * 0.12;
+  const ty = Math.max(L.top - 60, Math.min(-460, k.y - 300));
+  camera.y += (ty - camera.y) * 0.12;
+  const cf = L.cl ? L.cl / (L.cl + L.H * 0.7) : 0;
+  const hf = L.cl ? Math.max(0, Math.min(1, (k.x - L.startX) / (L.sx0 - L.startX))) : 1;
+  const vf = Math.max(0, Math.min(1, -k.y / (L.H - 60)));
+  document.getElementById('prog').style.width = (100 * (cf * hf + (1 - cf) * vf)) + '%';
+}
+
+function drawKnight(c, x, y, w, h, face = 1) {
+  c.save(); c.translate(x + w/2, y); c.scale(-face * w/40, h/54); c.translate(-20, 0);
+  c.lineJoin = 'round'; c.lineCap = 'round';
+  c.fillStyle = '#f5f2e9'; c.strokeStyle = '#aaa7a0'; c.lineWidth = 2.2;
+  c.beginPath();
+  c.moveTo(6,50); c.lineTo(34,50); c.bezierCurveTo(34,44,33,40,30,36); c.bezierCurveTo(36,30,35,18,28,10);
+  c.lineTo(28,4); c.lineTo(24,8); c.bezierCurveTo(20,5,14,6,11,12); c.lineTo(3,24); c.lineTo(6,28);
+  c.lineTo(12,25); c.lineTo(16,22); c.bezierCurveTo(10,30,8,40,6,50); c.closePath(); c.fill(); c.stroke();
+  c.beginPath(); c.moveTo(4,52); c.lineTo(36,52); c.moveTo(8,47); c.lineTo(32,47); c.stroke();
+  c.fillStyle = '#151218'; c.beginPath(); c.arc(17,13,1.8,0,Math.PI*2); c.fill();
+  c.beginPath(); c.arc(5,24,1.2,0,Math.PI*2); c.fill();
+  c.strokeStyle = '#8a867f'; c.beginPath(); c.moveTo(27,10); c.bezierCurveTo(31,18,31,26,28,32); c.stroke();
+  c.restore();
+}
+function drawKnightWorld() {
+  const L = level, now = performance.now();
+  ctx.save(); ctx.translate(-Math.round(camera.x), -Math.round(camera.y));
+  for (const s of L.solids) {
+    ctx.fillStyle = '#34344a'; ctx.fillRect(s.x, s.y, s.w, s.h);
+    ctx.save(); ctx.beginPath(); ctx.rect(s.x, s.y, s.w, s.h); ctx.clip();
+    ctx.strokeStyle = 'rgba(0,0,0,.28)'; ctx.lineWidth = 2; ctx.beginPath();
+    const y0 = Math.floor(camera.y / 48) * 48;
+    for (let y = y0; y < camera.y + H + 48; y += 48) { ctx.moveTo(camera.x, y); ctx.lineTo(camera.x + W, y); }
+    ctx.stroke(); ctx.restore();
+    ctx.strokeStyle = '#6a6a86'; ctx.lineWidth = 2; ctx.strokeRect(s.x, s.y, s.w, s.h);
+  }
+  for (const h of L.holes) {
+    ctx.fillStyle = '#050507'; ctx.fillRect(h.x, h.y, h.w, h.h);
+    ctx.fillStyle = '#e22';
+    const n = Math.max(1, Math.round(h.h / 13)), th = h.h / n, bx = h.side < 0 ? h.x : h.x + h.w;
+    for (let i = 0; i < n; i++) {
+      const y0 = h.y + i * th; ctx.beginPath();
+      if (h.side < 0) { ctx.moveTo(bx, y0); ctx.lineTo(bx + h.w - 6, y0 + th/2); ctx.lineTo(bx, y0 + th); }
+      else { ctx.moveTo(bx, y0); ctx.lineTo(bx - h.w + 6, y0 + th/2); ctx.lineTo(bx, y0 + th); }
+      ctx.fill();
+    }
+    ctx.strokeStyle = '#e22'; ctx.lineWidth = 2; ctx.strokeRect(h.x, h.y, h.w, h.h);
+  }
+  ctx.fillStyle = '#e22';
+  for (const h of L.spikes) {
+    const sz = 13;
+    if (h.d === 'u' || h.d === 'd') {
+      const n = Math.max(1, Math.round(h.w / sz)), tw = h.w / n;
+      for (let i = 0; i < n; i++) {
+        const x0 = h.x + i * tw; ctx.beginPath();
+        if (h.d === 'u') { ctx.moveTo(x0, h.y + h.h); ctx.lineTo(x0 + tw/2, h.y); ctx.lineTo(x0 + tw, h.y + h.h); }
+        else { ctx.moveTo(x0, h.y); ctx.lineTo(x0 + tw/2, h.y + h.h); ctx.lineTo(x0 + tw, h.y); }
+        ctx.fill();
+      }
+    } else {
+      const n = Math.max(1, Math.round(h.h / sz)), th = h.h / n;
+      for (let i = 0; i < n; i++) {
+        const y0 = h.y + i * th; ctx.beginPath();
+        if (h.d === 'r') { ctx.moveTo(h.x, y0); ctx.lineTo(h.x + h.w, y0 + th/2); ctx.lineTo(h.x, y0 + th); }
+        else { ctx.moveTo(h.x + h.w, y0); ctx.lineTo(h.x, y0 + th/2); ctx.lineTo(h.x + h.w, y0 + th); }
+        ctx.fill();
+      }
+    }
+  }
+  for (const s of L.saws) {
+    ctx.save(); ctx.translate(s.x, s.y); ctx.rotate(s.a);
+    ctx.fillStyle = '#d0d0da'; ctx.strokeStyle = '#e22'; ctx.lineWidth = 1.5;
+    ctx.beginPath();
+    for (let i = 0; i < 16; i++) {
+      const ang = i * Math.PI / 8, r = i % 2 ? s.r * 0.68 : s.r;
+      ctx.lineTo(Math.cos(ang) * r, Math.sin(ang) * r);
+    }
+    ctx.closePath(); ctx.fill(); ctx.stroke();
+    ctx.fillStyle = '#2a2a32'; ctx.beginPath(); ctx.arc(0, 0, 3.5, 0, Math.PI*2); ctx.fill();
+    ctx.restore();
+  }
+  const g = L.goal;
+  ctx.fillStyle = '#fff'; ctx.fillRect(g.x, g.y, 6, g.h);
+  ctx.beginPath(); ctx.moveTo(g.x + 6, g.y); ctx.lineTo(g.x + 26, g.y + 10); ctx.lineTo(g.x + 6, g.y + 20); ctx.fill();
+
+  const k = knight, cx = k.x + k.w/2, by = k.y + k.h;
+  const moving = k.onGround && Math.abs(k.vx) > 0.4;
+  const bob = moving ? Math.abs(Math.sin(now / 80)) * 2.5 : 0;
+  let face = k.clinging ? k.wallSide : k.face, tilt = 0;
+  if (!k.onGround) tilt = Math.max(-0.35, Math.min(0.35, k.vy * 0.03)) * face * (k.clinging ? 0 : 1);
+  const sy = 1 - k.squash, sx = 1 + k.squash * 0.8;
+  if (state !== 'death') {
+    ctx.save(); ctx.translate(cx, by - bob); ctx.rotate(tilt); ctx.scale(sx, sy);
+    drawKnight(ctx, -17, -41, 34, 42, face); ctx.restore();
+  }
+  for (const pt of particles) { ctx.globalAlpha = Math.min(1, pt.life * 2); ctx.fillStyle = pt.col; ctx.fillRect(pt.x - 2, pt.y - 2, 4, 4); }
+  ctx.globalAlpha = 1;
+  ctx.restore();
+}
+
+function drawTimer() {
+  if (!lvlStat || !['play', 'pause', 'death'].includes(state)) return;
+  ctx.save(); ctx.fillStyle = '#fff'; ctx.font = '16px "Segoe UI", sans-serif'; ctx.textAlign = 'center';
+  ctx.fillText(`⏱ ${lvlStat.t.toFixed(1)} s · ☠ ${lvlStat.deaths}`, W / 2, 26); ctx.restore();
+}
+let last = performance.now();
+function loop(now) {
+  const dt = Math.min(0.033, (now - last) / 1000);
+  last = now;
+  update(dt);
+  draw();
+  drawTimer();
+  updateTouch();
+  requestAnimationFrame(loop);
+}
+requestAnimationFrame(loop);
+if (playerName && !accounts[playerName.toLowerCase()]) playerName = '';
+document.getElementById('menu-player').textContent = playerName ? `Jugador: ${playerName}` : '';
+showScreen(playerName ? 'menu' : 'name');
+</script>
+</body>
+</html>
+
+```
