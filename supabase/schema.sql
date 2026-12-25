@@ -131,3 +131,23 @@ grant select, insert on public.attempts to authenticated;
 grant update, delete on public.attempts to authenticated;
 grant insert, update, delete on public.progress_entries to authenticated;
 grant usage, select on all sequences in schema public to authenticated;
+
+-- Prevent a normal player from promoting their own account by editing profiles.role.
+create or replace function public.protect_profile_role()
+returns trigger
+language plpgsql
+security definer
+set search_path = ''
+as $$
+begin
+  if old.role is distinct from new.role and not public.is_admin() then
+    raise exception 'Only an administrator can change account roles';
+  end if;
+  return new;
+end;
+$$;
+
+drop trigger if exists protect_profile_role_trigger on public.profiles;
+create trigger protect_profile_role_trigger
+  before update on public.profiles
+  for each row execute procedure public.protect_profile_role();
