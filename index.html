@@ -140,7 +140,7 @@ button.btn.current{background:#ff2244;border-color:#ff2244}
     <button class="btn" onclick="playPawn(1, true)">JUGAR</button>
     <button class="btn" onclick="showScreen('ranking')">TUS PARTIDAS</button><button class="btn" onclick="showScreen('world-ranking')">RANKING MUNDIAL</button>
     <button class="btn" onclick="showScreen('select')">SELECCIONAR NIVEL</button>
-    <p class="wallet" id="wallet-menu">0 devils</p><button class="btn" onclick="showScreen('controls')">CONTROLES</button><button class="btn" onclick="showScreen('shop')">TIENDA</button><button class="btn" onclick="showScreen('messages')">HABLAR CON ADMIN</button><button class="btn" onclick="showScreen('progress')">PROGRESO</button><button class="btn" onclick="showScreen('settings')">AJUSTES</button>
+    <button class="btn" onclick="showScreen('controls')">CONTROLES</button><button class="btn" onclick="showScreen('shop')">TIENDA</button><button class="btn" onclick="showScreen('messages')">HABLAR CON ADMIN</button><button class="btn" onclick="showScreen('progress')">PROGRESO</button><button class="btn" onclick="showScreen('settings')">AJUSTES</button>
   </div>
   <div id="progress" class="screen">
     <h2>PROGRESO</h2>
@@ -200,7 +200,7 @@ button.btn.current{background:#ff2244;border-color:#ff2244}
     <button class="btn" onclick="showScreen('menu')">VOLVER</button>
   </div>
   <div id="settings" class="screen"><h2>AJUSTES</h2><div class="settings-row"><span>Sonido</span><input type="range" id="vol" min="0" max="100" value="70" oninput="setVolume(this.value)"></div><div class="settings-row"><label><input type="checkbox" id="mute" onchange="toggleMute(this.checked)"> Silenciar</label></div><h3 style="margin:1rem 0 .4rem">PERSONALIZAR CONTROLES</h3><p style="color:#aaa;text-align:center;max-width:480px">Configura los controles de cada ficha por separado. Pulsa una acción y después la tecla que quieras asignar. A–P siguen seleccionando peones.</p><div class="bind-tabs"><button id="bind-pawn" class="btn small current" onclick="setControlPiece('pawn')">♟ PEÓN</button><button id="bind-knight" class="btn small" onclick="setControlPiece('knight')">♞ CABALLO</button></div><div id="keybind-list"></div><button class="btn small" onclick="resetControlBinds()">RESTABLECER ESTA FICHA</button><button class="btn" onclick="showScreen('menu')">VOLVER</button></div>
-<div id="shop" class="screen"><h2>TIENDA DE COSMÉTICOS</h2><p class="wallet" id="wallet-shop">0 devils</p><p style="color:#aaa;text-align:center">Compra fondos y skins con los devils que consigues superando niveles.</p><div id="shop-content" class="cosmetic-grid"></div><button class="btn" onclick="showScreen('menu')">VOLVER</button></div>
+<div id="shop" class="screen"><h2>TIENDA DE COSMÉTICOS</h2><p style="color:#aaa;text-align:center">Compra fondos y skins con los devils que consigues superando niveles.</p><div id="shop-content" class="cosmetic-grid"></div><button class="btn" onclick="showScreen('menu')">VOLVER</button></div>
 <div id="messages" class="screen"><h2>HABLAR CON EL ADMINISTRADOR</h2><p style="color:#aaa;text-align:center;max-width:500px">Escribe aquí tus dudas o mensajes. Las respuestas del administrador aparecerán en esta conversación.</p><div id="chat-log" class="chat-log"></div><textarea id="chat-input" rows="3" maxlength="2000" placeholder="Escribe un mensaje..." style="width:min(620px,92vw);margin:10px 0;background:#16161a;color:white;border:1px solid #555;padding:10px"></textarea><button class="btn" onclick="sendChatMessage()">ENVIAR MENSAJE</button><button class="btn small" onclick="showScreen('menu')">VOLVER</button></div>
   <div id="hud" class="hud" style="display:none">
     <div class="hud-box">
@@ -1057,7 +1057,7 @@ function recordLevel() {
       const candidates=[];
       if(data?.time_updated&&Number(data.time_rank)<=10)candidates.push({rank:Number(data.time_rank),what:'tiempo'});
       if(data?.deaths_updated&&Number(data.deaths_rank)<=10)candidates.push({rank:Number(data.deaths_rank),what:'muertes'});
-      if(candidates.length){candidates.sort((a,b)=>a.rank-b.rank);const best=candidates[0];alert('Estas en el top '+best.rank+' del nivel '+levelNo+' del '+(piece==='peon'?'peón':'caballo')+' ('+best.what+').');}
+      if(candidates.length){candidates.sort((a,b)=>a.rank-b.rank);const best=candidates[0];alert('ADMINISTRADOR: Estas en el top '+best.rank+' del nivel '+levelNo+' del '+(piece==='peon'?'peón':'caballo')+' ('+best.what+').');}
     });
   }
 }
