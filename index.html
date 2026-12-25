@@ -133,6 +133,21 @@ button.btn.current{background:#ff2244;border-color:#ff2244}
     <button class="btn" onclick="showScreen('menu')">CONTINUAR</button>
     <button class="btn small" onclick="logout()">CAMBIAR DE USUARIO</button>
   </div>
+  <div id="levels" class="screen">
+    <h2>NIVELES</h2>
+    <p id="levels-access-note" style="color:#aaa;text-align:center;margin:.5rem 0 1rem"></p>
+    <div>
+      <button class="btn small current" id="levels-pawn" onclick="levelsPiece('pawn')">♟ PEÓN</button>
+      <button class="btn small" id="levels-knight" onclick="levelsPiece('knight')">♞ CABALLO</button>
+    </div>
+    <div id="levels-diffs" style="margin:.5rem 0">
+      <button class="btn small" id="levels-easy" onclick="levelsDiff('easy')">FÁCIL</button>
+      <button class="btn small current" id="levels-normal" onclick="levelsDiff('normal')">NORMAL</button>
+      <button class="btn small" id="levels-hard" onclick="levelsDiff('hard')">DIFÍCIL</button>
+    </div>
+    <div id="levels-grid" class="grid"></div>
+    <button class="btn" onclick="showScreen('menu')">VOLVER</button>
+  </div>
   <div id="world-ranking" class="screen"><h2>RANKING MUNDIAL</h2><p id="world-rank-player" style="color:#aaa"></p><div><button class="btn small" id="wr-pawn" onclick="wrPiece('pawn')">♟ PEÓN</button><button class="btn small" id="wr-knight" onclick="wrPiece('knight')">♞ CABALLO</button></div><div id="wr-diffs" style="display:none;margin-top:.5rem"><button class="btn small" id="wr-easy" onclick="wrDiff('easy')">FÁCIL</button><button class="btn small" id="wr-normal" onclick="wrDiff('normal')">NORMAL</button><button class="btn small" id="wr-hard" onclick="wrDiff('hard')">DIFÍCIL</button></div><div id="wr-levels" class="grid" style="display:none"></div><div id="wr-box" style="display:none"><h3 id="wr-title" style="text-align:center;letter-spacing:.1em"></h3><div class="ranks"><div><h3>MEJORES TIEMPOS</h3><ol id="wr-time"></ol></div><div><h3>MENOS MUERTES</h3><ol id="wr-deaths"></ol></div></div></div><p style="color:#888;font-size:.8rem;text-align:center">Los diez mejores registros mundiales de cada nivel. Solo aparecen partidas de cuentas online.</p><button class="btn" onclick="showScreen('menu')">VOLVER</button></div>
 <div id="menu" class="screen">
     <h1><span class="admin-secret" role="button" tabindex="0" aria-label="Acceso de administrador" onclick="openAdminLogin()">D</span>EVIL CHESS</h1>
@@ -140,6 +155,7 @@ button.btn.current{background:#ff2244;border-color:#ff2244}
     <button class="btn" onclick="playPawn(1, true)">JUGAR</button>
     <button class="btn" onclick="showScreen('ranking')">TUS PARTIDAS</button>
     <button class="btn" onclick="showScreen('world-ranking')">RANKING MUNDIAL</button>
+    <button class="btn" onclick="showScreen('levels')">NIVELES</button>
     <button class="btn" onclick="showScreen('shop')">TIENDA</button>
     <button class="btn" onclick="showScreen('messages')">HABLAR CON EL ADMIN</button>
     <button class="btn" onclick="showScreen('controls')">CONTROLES</button>
@@ -386,7 +402,7 @@ function selectPawn(id) {
 function showScreen(id) {
   document.querySelectorAll('.screen').forEach(s => s.classList.remove('active'));
   if (document.getElementById(id)) document.getElementById(id).classList.add('active');
-  document.getElementById('hud').style.display = (id === 'menu' || id === 'select' || id === 'controls' || id === 'progress' || id === 'settings' || id === 'intro' || id === 'name' || id === 'authform' || id === 'difficulty' || id === 'ranking') ? 'none' : 'flex';
+  document.getElementById('hud').style.display = (id === 'menu' || id === 'select' || id === 'controls' || id === 'progress' || id === 'settings' || id === 'intro' || id === 'name' || id === 'authform' || id === 'difficulty' || id === 'ranking' || id === 'levels') ? 'none' : 'flex';
   state = id;
   if (document.activeElement) document.activeElement.blur();
   if (id === 'progress') loadCloudProgress();
@@ -1059,6 +1075,37 @@ function saveScore(r) {
   scores[k] = {name:playerName, deaths:Math.min(r.deaths, old ? old.deaths : Infinity), time:Math.min(time, old ? old.time : Infinity)};
   store('dc-scores', JSON.stringify(scores));
 }
+let levelPicker = {piece:'pawn', diff:'normal'};
+function buildLevels(){
+  levelPicker={piece:'pawn',diff:difficulty||'normal'};
+  renderLevels();
+}
+function levelsPiece(piece){levelPicker.piece=piece;renderLevels();}
+function levelsDiff(diff){levelPicker.diff=diff;renderLevels();}
+function renderLevels(){
+  const p=levelPicker.piece, d=levelPicker.diff;
+  for(const piece of ['pawn','knight']) document.getElementById('levels-'+piece).classList.toggle('current',p===piece);
+  document.getElementById('levels-diffs').style.display=p==='pawn'?'block':'none';
+  for(const diff of ['easy','normal','hard']) document.getElementById('levels-'+diff).classList.toggle('current',d===diff);
+  document.getElementById('levels-access-note').textContent=canSkipLevels()?'Acceso ADMIN: puedes jugar cualquier nivel.':'Los niveles se desbloquean al completar el anterior.';
+  const grid=document.getElementById('levels-grid');
+  const unlockedMax=p==='knight'?unlockedKnight:unlocked;
+  grid.replaceChildren(...Array.from({length:10},(_,i)=>{
+    const levelNumber=i+1, allowed=canSkipLevels()||levelNumber<=unlockedMax;
+    const b=document.createElement('button');
+    b.className='level-btn'+(allowed?'':' locked');
+    b.textContent=allowed?String(levelNumber):'🔒';
+    b.disabled=!allowed;
+    b.title=allowed?'Jugar nivel '+levelNumber:'Completa los niveles anteriores para desbloquearlo';
+    b.onclick=()=>{
+      if(p==='pawn'){
+        difficulty=d;store('dc-diff',d);
+        startGame(levelNumber,false,'pawn');
+      }else startGame(levelNumber,false,'knight');
+    };
+    return b;
+  }));
+}
 let rk = {piece: null, diff: null, level: null};
 function buildRanking() { rk = {piece: null, diff: null, level: null}; renderRanking(); }
 function rkPiece(p) { rk = {piece: p, diff: null, level: null}; renderRanking(); }
@@ -1139,6 +1186,7 @@ showScreen = function(id) {
   if (id === 'shop') renderShop();
   if (id === 'messages') loadChat();
   if (id === 'world-ranking') buildWorldRanking();
+  if (id === 'levels') buildLevels();
   origShow(id);
 };
 
