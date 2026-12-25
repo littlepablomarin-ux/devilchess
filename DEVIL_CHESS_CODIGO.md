@@ -5,6 +5,9 @@
 - **ADMIN CENTRAL:** gestión de usuarios, rangos y progreso. PMS permanece protegido.
 - **PRIVILEGIADO:** permiso especial para saltar niveles, sin acceso al dashboard.
 - **Niveles:** cada cuenta guarda sus desbloqueos de peón y caballo en Supabase. Los jugadores normales solo pueden abrir niveles desbloqueados y no pueden saltar desde la pausa.
+- **Economía:** recompensas únicas de 5/10/20 devils por nivel según dificultad, con tienda de fondos y skins.
+- **Chat:** zona de mensajes entre cada jugador y el administrador.
+- **Ajustes:** personalización de avanzar, izquierda, salto, paredes y pausa.
 - **Seguridad:** validación de roles en la Edge Function; las contraseñas no se muestran ni se guardan en el HTML.
 
 ```html
@@ -77,7 +80,7 @@ input[type=range] { accent-color:#ff2244; }
 #touch.k #t-right{grid-column:2;grid-row:1}
 #touch.k #t-up{grid-column:6;grid-row:1}
 button.btn.current{background:#ff2244;border-color:#ff2244}
-.admin-secret{cursor:pointer;display:inline-block;user-select:none}.admin-secret:hover{color:#ff667c;text-shadow:0 0 12px rgba(255,102,124,.65)}
+.admin-secret{cursor:pointer;display:inline-block;user-select:none}.admin-secret:hover{color:#ff667c;text-shadow:0 0 12px rgba(255,102,124,.65)}.chat-log{width:min(620px,92vw);height:min(42vh,360px);overflow:auto;background:#08090d;border:1px solid #34343f;border-radius:10px;padding:12px;text-align:left}.chat-line{padding:9px 11px;margin:7px 0;border-radius:9px;max-width:90%;overflow-wrap:anywhere;white-space:pre-wrap}.chat-line.player{margin-left:auto;background:#25202a;border:1px solid #57404a}.chat-line.admin{margin-right:auto;background:#132638;border:1px solid #315a78}.chat-meta{font-size:.72rem;color:#aaa;margin-bottom:4px}.cosmetic-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:12px;width:min(760px,94vw);margin:1rem 0}.cosmetic-card{background:#14141b;border:1px solid #393944;border-radius:12px;padding:14px;text-align:center}.cosmetic-preview{height:65px;border-radius:8px;margin-bottom:10px;border:1px solid #555}.keybind-row{display:flex;justify-content:space-between;align-items:center;gap:12px;width:min(500px,90vw);padding:8px 0;border-bottom:1px solid #333}.keybind-row button{min-width:120px}.wallet{color:#ffd76b;font-weight:700;margin:4px 0 12px}
 </style>
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <script src="supabase-config.js"></script>
@@ -149,9 +152,7 @@ button.btn.current{background:#ff2244;border-color:#ff2244}
     <button class="btn" onclick="playPawn(1, true)">JUGAR</button>
     <button class="btn" onclick="showScreen('ranking')">TUS PARTIDAS</button>
     <button class="btn" onclick="showScreen('select')">SELECCIONAR NIVEL</button>
-    <button class="btn" onclick="showScreen('controls')">CONTROLES</button>
-    <button class="btn" onclick="showScreen('progress')">PROGRESO</button>
-    <button class="btn" onclick="showScreen('settings')">AJUSTES</button>
+    <p class="wallet" id="wallet-menu">0 devils</p><button class="btn" onclick="showScreen('controls')">CONTROLES</button><button class="btn" onclick="showScreen('shop')">TIENDA</button><button class="btn" onclick="showScreen('messages')">HABLAR CON ADMIN</button><button class="btn" onclick="showScreen('progress')">PROGRESO</button><button class="btn" onclick="showScreen('settings')">AJUSTES</button>
   </div>
   <div id="progress" class="screen">
     <h2>PROGRESO</h2>
@@ -206,17 +207,9 @@ button.btn.current{background:#ff2244;border-color:#ff2244}
     </div>
     <button class="btn" onclick="showScreen('menu')">VOLVER</button>
   </div>
-  <div id="settings" class="screen">
-    <h2>AJUSTES</h2>
-    <div class="settings-row">
-      <span>Sonido</span>
-      <input type="range" id="vol" min="0" max="100" value="70" oninput="setVolume(this.value)">
-    </div>
-    <div class="settings-row">
-      <label><input type="checkbox" id="mute" onchange="toggleMute(this.checked)"> Silenciar</label>
-    </div>
-    <button class="btn" onclick="showScreen('menu')">VOLVER</button>
-  </div>
+  <div id="settings" class="screen"><h2>AJUSTES</h2><div class="settings-row"><span>Sonido</span><input type="range" id="vol" min="0" max="100" value="70" oninput="setVolume(this.value)"></div><div class="settings-row"><label><input type="checkbox" id="mute" onchange="toggleMute(this.checked)"> Silenciar</label></div><h3 style="margin:1rem 0 .4rem">PERSONALIZAR CONTROLES</h3><p style="color:#aaa;text-align:center;max-width:480px">Pulsa un botón y después la tecla que quieras asignar. Las letras A–P para seleccionar peones se mantienen.</p><div id="keybind-list"></div><button class="btn small" onclick="resetControlBinds()">RESTABLECER CONTROLES</button><button class="btn" onclick="showScreen('menu')">VOLVER</button></div>
+<div id="shop" class="screen"><h2>TIENDA DE COSMÉTICOS</h2><p class="wallet" id="wallet-shop">0 devils</p><p style="color:#aaa;text-align:center">Compra fondos y skins con los devils que consigues superando niveles.</p><div id="shop-content" class="cosmetic-grid"></div><button class="btn" onclick="showScreen('menu')">VOLVER</button></div>
+<div id="messages" class="screen"><h2>HABLAR CON EL ADMINISTRADOR</h2><p style="color:#aaa;text-align:center;max-width:500px">Escribe aquí tus dudas o mensajes. Las respuestas del administrador aparecerán en esta conversación.</p><div id="chat-log" class="chat-log"></div><textarea id="chat-input" rows="3" maxlength="2000" placeholder="Escribe un mensaje..." style="width:min(620px,92vw);margin:10px 0;background:#16161a;color:white;border:1px solid #555;padding:10px"></textarea><button class="btn" onclick="sendChatMessage()">ENVIAR MENSAJE</button><button class="btn small" onclick="showScreen('menu')">VOLVER</button></div>
   <div id="hud" class="hud" style="display:none">
     <div class="hud-box">
       <div id="level-info">Nivel 1</div>
@@ -268,6 +261,22 @@ function resize() {
   canvas.width = W; canvas.height = H;
 }
 window.addEventListener('resize', resize); resize();
+
+
+function econKey(){return 'dc-economy-'+String(playerName||'guest').toLowerCase();}
+function loadLocalEconomy(){try{const x=JSON.parse(localStorage.getItem(econKey())||'{}');devilBalance=Number(x.devils)||0;ownedCosmetics=x.owned||['background:default','skin:default'];equippedBackground=x.background||'default';equippedSkin=x.skin||'default';}catch(e){devilBalance=0;}}
+function saveLocalEconomy(){store(econKey(),JSON.stringify({devils:devilBalance,owned:ownedCosmetics,background:equippedBackground,skin:equippedSkin}));}
+function refreshEconomyUI(){const t=devilBalance+' devils';['wallet-menu','wallet-shop'].forEach(id=>{const e=document.getElementById(id);if(e)e.textContent=t;});}
+function backgroundColor(){return ({default:'#0c0c10',ember:'#24100d',frost:'#0c1a2a',void:'#080511'})[equippedBackground]||'#0c0c10';}
+function skinColor(){return ({default:'#f5f2e9',ruby:'#d96b78',ice:'#83c9e8',gold:'#e8c35e'})[equippedSkin]||'#f5f2e9';}
+function skinStroke(){return ({default:'#aaa7a0',ruby:'#7c2638',ice:'#39728d',gold:'#92702d'})[equippedSkin]||'#aaa7a0';}
+const COSMETICS=[{id:'background:ember',kind:'background',name:'Brasas',cost:50,preview:'linear-gradient(135deg,#4a160f,#e05b28)'},{id:'background:frost',kind:'background',name:'Hielo',cost:75,preview:'linear-gradient(135deg,#102b49,#79c9ec)'},{id:'background:void',kind:'background',name:'Vacío',cost:100,preview:'linear-gradient(135deg,#080511,#633e8c)'},{id:'skin:ruby',kind:'skin',name:'Rubí',cost:40,preview:'linear-gradient(135deg,#651c31,#e17b89)'},{id:'skin:ice',kind:'skin',name:'Hielo',cost:60,preview:'linear-gradient(135deg,#28546e,#a1e5ff)'},{id:'skin:gold',kind:'skin',name:'Oro',cost:90,preview:'linear-gradient(135deg,#76521a,#f4d36a)'}];
+async function renderShop(){if(dcSupabase&&dcAuthUserId){const {data}=await dcSupabase.from('profiles').select('devils,owned_cosmetics,equipped_background,equipped_skin').eq('id',dcAuthUserId).single();if(data){devilBalance=Number(data.devils)||0;ownedCosmetics=data.owned_cosmetics||ownedCosmetics;equippedBackground=data.equipped_background||'default';equippedSkin=data.equipped_skin||'default';}}else if(playerName)loadLocalEconomy();refreshEconomyUI();const h=document.getElementById('shop-content');if(!h)return;h.innerHTML=COSMETICS.map(c=>{const own=ownedCosmetics.includes(c.id),eq=(c.kind==='background'?equippedBackground:equippedSkin)===c.id.split(':')[1];return '<div class="cosmetic-card"><div class="cosmetic-preview" style="background:'+c.preview+'"></div><b>'+c.name+'</b><p style="color:#aaa;margin:6px 0">'+(c.kind==='background'?'FONDO':'SKIN')+' · '+c.cost+' devils</p><button class="btn small" '+(!own&&devilBalance<c.cost?'disabled':'')+' onclick="shopAction(\''+c.id+'\')">'+(eq?'EQUIPADO':own?'EQUIPAR':'COMPRAR')+'</button></div>';}).join('');}
+async function shopAction(id){const c=COSMETICS.find(x=>x.id===id);if(!c)return;const own=ownedCosmetics.includes(id);try{if(!own){if(dcSupabase&&dcAuthUserId){const {data,error}=await dcSupabase.rpc('purchase_cosmetic',{p_item_id:id});if(error)throw error;if(!data.purchased){alert(data.reason==='funds'?'No tienes suficientes devils.':'Ya tienes este cosmético.');return;}devilBalance=data.balance;const {data:p}=await dcSupabase.from('profiles').select('owned_cosmetics').eq('id',dcAuthUserId).single();ownedCosmetics=p?.owned_cosmetics||ownedCosmetics;}else{if(devilBalance<c.cost){alert('No tienes suficientes devils.');return;}devilBalance-=c.cost;ownedCosmetics.push(id);saveLocalEconomy();}}const [kind,item]=id.split(':');if(dcSupabase&&dcAuthUserId){const {error}=await dcSupabase.rpc('equip_cosmetic',{p_kind:kind,p_item:item});if(error)throw error;}if(kind==='background')equippedBackground=item;else equippedSkin=item;saveLocalEconomy();refreshEconomyUI();await renderShop();}catch(e){alert('No se pudo completar la compra: '+(e.message||e));}}
+async function awardLevelDevils(){if(!playerName||!lvlStat)return;const piece=mode==='pawn'?'pawn':'knight',diff=lvlStat.diff||difficulty;try{if(dcSupabase&&dcAuthUserId){const {data,error}=await dcSupabase.rpc('claim_level_devils',{p_piece:piece,p_difficulty:diff,p_level:currentLevel});if(error)throw error;devilBalance=Number(data.balance)||devilBalance;refreshEconomyUI();if(data.awarded)dcToast('Has ganado '+data.reward+' devils por completar el nivel.');}else{loadLocalEconomy();let r={};try{r=JSON.parse(localStorage.getItem('dc-devil-rewards-'+playerName.toLowerCase())||'{}')}catch(e){}const k=piece+':'+currentLevel;if(!r[k]){const n=diff==='easy'?5:diff==='hard'?20:10;devilBalance+=n;r[k]=true;store('dc-devil-rewards-'+playerName.toLowerCase(),JSON.stringify(r));saveLocalEconomy();dcToast('Has ganado '+n+' devils por completar el nivel.');}refreshEconomyUI();}}catch(e){console.error('No se pudo entregar la recompensa de devils:',e);}}
+function escChat(v){return String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));}
+async function loadChat(){const h=document.getElementById('chat-log');if(!h)return;if(!dcSupabase||!dcAuthUserId){h.innerHTML='<p style="color:#ffb7c1">Inicia sesión con una cuenta online para hablar con el administrador.</p>';return;}const {data,error}=await dcSupabase.from('player_messages').select('id,sent_by,message,created_at,read_at').eq('user_id',dcAuthUserId).order('created_at',{ascending:true}).limit(100);if(error){h.textContent='No se pudo cargar la conversación: '+error.message;return;}h.innerHTML=(data||[]).map(m=>'<div class="chat-line '+(m.sent_by?'admin':'player')+'"><div class="chat-meta">'+(m.sent_by?'ADMINISTRADOR':'TÚ')+' · '+new Date(m.created_at).toLocaleString('es-ES')+'</div>'+escChat(m.message)+'</div>').join('')||'<p style="color:#888">Todavía no hay mensajes. Puedes escribir al administrador aquí.</p>';h.scrollTop=h.scrollHeight;const ids=(data||[]).filter(m=>m.sent_by&&!m.read_at).map(m=>m.id);if(ids.length)await dcSupabase.from('player_messages').update({read_at:new Date().toISOString()}).in('id',ids);}
+async function sendChatMessage(){const e=document.getElementById('chat-input'),message=e.value.trim();if(!message)return;if(!dcSupabase||!dcAuthUserId){alert('Necesitas una cuenta online para enviar mensajes.');return;}const {error}=await dcSupabase.from('player_messages').insert({user_id:dcAuthUserId,sent_by:null,message});if(error){alert('No se pudo enviar: '+error.message);return;}e.value='';await loadChat();}
 
 let audioCtx, masterGain, muted = false, volume = 0.7;
 function initAudio() {
@@ -385,7 +394,7 @@ function beginLevelNow() {
   paused = false;
   levelStart = performance.now();
   extraLives = mode === 'pawn' ? DIFF[difficulty].lives : 0;
-  lvlStat = {mode, level: currentLevel, t: 0, deaths: 0, diff: mode === 'pawn' ? difficulty : null};
+  lvlStat = {mode, level: currentLevel, t: 0, deaths: 0, diff: difficulty};
   syncCurrentLevel();
 }
 
@@ -455,18 +464,17 @@ function generateLevel(n) {
     goalX:d.len - 80, goalY:groundY - 40};
 }
 
-const keys = {};
-let climbQueued = false;
-window.addEventListener('keydown', e => {
-  keys[e.code] = true;
-  if (e.code === 'Escape') { if (state === 'play') pauseGame(); else if (state === 'pause') resumeGame(); return; }
-  if (state !== 'play') return;
-  if (['Space','ArrowUp','ArrowDown','ArrowLeft','ArrowRight'].includes(e.code)) e.preventDefault();
-  if (!e.repeat && e.code === 'Space') climbQueued = true;
-  const idx = mode === 'pawn' && e.key.length === 1 ? LETTERS.indexOf(e.key.toUpperCase()) : -1;
-  if (idx !== -1) selectPawn(idx);
-});
-window.addEventListener('keyup', e => { keys[e.code] = false; });
+const keys = {};let climbQueued=false;
+const CONTROL_DEFAULTS={right:'ArrowRight',left:'ArrowLeft',jump:'Space',wallLeft:'KeyA',wallRight:'KeyD',pause:'Escape'};
+let controlBinds={...CONTROL_DEFAULTS},bindingCapture=null;try{controlBinds={...CONTROL_DEFAULTS,...JSON.parse(localStorage.getItem('dc-controls')||'{}')}}catch(e){}
+const CONTROL_LABELS={right:'Avanzar',left:'Mover a la izquierda',jump:'Saltar / subir',wallLeft:'Pegar a pared izquierda',wallRight:'Pegar a pared derecha',pause:'Pausa'};
+function virtualKey(code){const a=Object.keys(controlBinds).find(k=>controlBinds[k]===code);return a?({right:'ArrowRight',left:'ArrowLeft',jump:'Space',wallLeft:'KeyA',wallRight:'KeyD',pause:'Escape'}[a]):code;}
+function codeLabel(code){return ({ArrowRight:'→',ArrowLeft:'←',Space:'ESPACIO',Escape:'ESC',KeyA:'A',KeyD:'D'})[code]||code.replace(/^Key/,'').replace(/^Digit/,'');}
+function renderControlSettings(){const h=document.getElementById('keybind-list');if(!h)return;h.innerHTML=Object.keys(CONTROL_LABELS).map(a=>'<div class="keybind-row"><span>'+CONTROL_LABELS[a]+'</span><button class="btn small" onclick="captureControl(\''+a+'\')">'+(bindingCapture===a?'PULSA UNA TECLA':codeLabel(controlBinds[a]))+'</button></div>').join('');}
+function captureControl(a){bindingCapture=a;renderControlSettings();}
+function resetControlBinds(){controlBinds={...CONTROL_DEFAULTS};bindingCapture=null;store('dc-controls',JSON.stringify(controlBinds));renderControlSettings();}
+window.addEventListener('keydown',e=>{if(bindingCapture){if(['Escape','Tab'].includes(e.code)){e.preventDefault();bindingCapture=null;renderControlSettings();return;}e.preventDefault();controlBinds[bindingCapture]=e.code;bindingCapture=null;store('dc-controls',JSON.stringify(controlBinds));renderControlSettings();return;}const vk=virtualKey(e.code);keys[vk]=true;if(vk==='Escape'){if(state==='play')pauseGame();else if(state==='pause')resumeGame();return;}if(state!=='play')return;if(['Space','ArrowUp','ArrowDown','ArrowLeft','ArrowRight'].includes(vk))e.preventDefault();if(!e.repeat&&vk==='Space')climbQueued=true;const idx=mode==='pawn'&&e.key.length===1?LETTERS.indexOf(e.key.toUpperCase()):-1;if(idx!==-1)selectPawn(idx);});
+window.addEventListener('keyup',e=>{keys[virtualKey(e.code)]=false;});
 window.addEventListener('blur', () => { for (const k in keys) keys[k] = false; });
 
 // Cima de la pila de peones que hay al lado de p
@@ -602,6 +610,7 @@ function die() {
 
 function completeLevel() {
   recordLevel();
+  awardLevelDevils();
   if(mode==='pawn') unlocked=Math.max(unlocked,Math.min(10,currentLevel+1)); else unlockedKnight=Math.max(unlockedKnight,Math.min(10,currentLevel+1));
   syncCurrentLevel();
   if (mode === 'pawn') survivingPawnIds = survivingPawnIds.filter(id => !(pawns.find(p => p.id === id) || {}).stuck);
@@ -621,7 +630,7 @@ function spawnParticles(x, y, n, col) {
 const camera = {x: 0, y: 0};
 
 function draw() {
-  ctx.fillStyle = '#0c0c10';
+  ctx.fillStyle = backgroundColor();
   ctx.fillRect(0, 0, W, H);
   if (state === 'intro') { drawIntro(performance.now()); return; }
   if (!['play','death','win','pause','cut'].includes(state)) return;
@@ -686,7 +695,7 @@ function drawPawn(c,x,y,w,h,letter,leader=false) {
   c.save(); c.translate(x,y); c.scale(w/40,h/54);
   c.lineJoin='round'; c.lineCap='round';
   c.shadowColor=leader?'rgba(255,55,80,.45)':'rgba(0,0,0,.35)'; c.shadowBlur=leader?9:4;
-  c.fillStyle='#f5f2e9'; c.strokeStyle='#aaa7a0'; c.lineWidth=2.2;
+  c.fillStyle=skinColor(); c.strokeStyle=skinStroke();
   c.beginPath(); c.arc(20,9,8,0,Math.PI*2);
   c.moveTo(15,17); c.lineTo(15,21); c.lineTo(11,23); c.lineTo(11,27);
   c.lineTo(7,29); c.lineTo(7,32); c.lineTo(12,34); c.lineTo(13,39);
@@ -797,6 +806,7 @@ function cloudEmail(name) {
   return 'u-' + local + '@players.devilchess.app';
 }
 let dcAuthUserId = null;
+let devilBalance=0, ownedCosmetics=['background:default','skin:default'];let equippedBackground='default',equippedSkin='default';
 const dcConfig = window.DEVIL_CHESS_SUPABASE || {};
 const dcSupabase = window.supabase && dcConfig.url && dcConfig.anonKey
   ? window.supabase.createClient(dcConfig.url, dcConfig.anonKey) : null;
@@ -854,14 +864,16 @@ function startPlayerServices(){
 
 async function loadCloudUser(authUser, displayName, migrateLocal) {
   const { data: profile, error: profileError } = await dcSupabase
-    .from('profiles').select('id,username,is_banned,role,unlocked_pawn_level,unlocked_knight_level').eq('id', authUser.id).single();
+    .from('profiles').select('id,username,is_banned,role,unlocked_pawn_level,unlocked_knight_level,devils,owned_cosmetics,equipped_background,equipped_skin').eq('id', authUser.id).single();
   if (profileError) throw profileError;
   if (profile.is_banned) { const blocked = new Error('Esta cuenta está bloqueada por un administrador.'); blocked.code='ACCOUNT_BLOCKED'; throw blocked; }
   dcAuthUserId = authUser.id;
   dcRole = profile.role || 'player';
   unlocked = Math.max(1,Math.min(10,Number(profile.unlocked_pawn_level)||1));
   unlockedKnight = Math.max(1,Math.min(10,Number(profile.unlocked_knight_level)||1));
+  devilBalance=Number(profile.devils)||0;ownedCosmetics=profile.owned_cosmetics||['background:default','skin:default'];equippedBackground=profile.equipped_background||'default';equippedSkin=profile.equipped_skin||'default';
   playerName = profile.username || displayName;
+  refreshEconomyUI();
   store('dc-name', playerName);
   const key = playerName.toLowerCase();
   accounts[key] = {name: playerName, cloud: true};
@@ -949,7 +961,7 @@ async function authSubmit() {
         dcAuthUserId = null;
         playerName = localAccount.name;
         store('dc-name', playerName);
-        document.getElementById('menu-player').textContent = 'Jugador: ' + playerName + ' · solo este dispositivo';
+        document.getElementById('menu-player').textContent = 'Jugador: ' + playerName + ' · solo este dispositivo';loadLocalEconomy();refreshEconomyUI();
         document.getElementById('pass-input').value = '';
         showScreen('menu');
       } else {
@@ -973,7 +985,7 @@ async function authSubmit() {
     accounts[k] = {name: legacyName.toLowerCase() === k ? legacyName : n, hash: hashPass(p)};
     store('dc-accounts', JSON.stringify(accounts));
   } else if (accounts[k].hash !== hashPass(p)) return err('Contraseña incorrecta.');
-  playerName = accounts[k].name; store('dc-name', playerName);
+  playerName = accounts[k].name; store('dc-name', playerName);loadLocalEconomy();refreshEconomyUI();
   document.getElementById('menu-player').textContent = `Jugador: ${playerName}`;
   showScreen('menu');
 }
@@ -1115,6 +1127,9 @@ showScreen = function(id) {
   if (id === 'select') buildSelect();
   if (id === 'ranking') buildRanking();
   if (id === 'controls') showPiece(0);
+  if (id === 'settings') renderControlSettings();
+  if (id === 'shop') renderShop();
+  if (id === 'messages') loadChat();
   origShow(id);
 };
 
@@ -1320,7 +1335,7 @@ function updateKnight() {
 function drawKnight(c, x, y, w, h, face = 1) {
   c.save(); c.translate(x + w/2, y); c.scale(-face * w/40, h/54); c.translate(-20, 0);
   c.lineJoin = 'round'; c.lineCap = 'round';
-  c.fillStyle = '#f5f2e9'; c.strokeStyle = '#aaa7a0'; c.lineWidth = 2.2;
+  c.fillStyle = skinColor(); c.strokeStyle = skinStroke();
   c.beginPath();
   c.moveTo(6,50); c.lineTo(34,50); c.bezierCurveTo(34,44,33,40,30,36); c.bezierCurveTo(36,30,35,18,28,10);
   c.lineTo(28,4); c.lineTo(24,8); c.bezierCurveTo(20,5,14,6,11,12); c.lineTo(3,24); c.lineTo(6,28);
@@ -1443,6 +1458,7 @@ async function bootSession() {
   } else {
     if (playerName && !accounts[playerName.toLowerCase()]) playerName = '';
     document.getElementById('menu-player').textContent = playerName ? `Jugador: ${playerName}` : '';
+    if(playerName){loadLocalEconomy();refreshEconomyUI();}
     showScreen(playerName ? 'menu' : 'name');
   }
 }
@@ -1450,5 +1466,6 @@ bootSession();
 </script>
 </body>
 </html>
+
 
 ```
