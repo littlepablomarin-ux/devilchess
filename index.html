@@ -17,6 +17,7 @@ canvas { display:block; background:#111114; box-shadow:0 0 60px rgba(0,0,0,.8); 
 .screen.active { display:flex; }
 #intro { background:rgba(8,8,12,0.35); }
 #intro .panel { background:rgba(10,10,14,.94); }
+.admin-secret { cursor:pointer; display:inline-block; transition:color .15s, text-shadow .15s; } .admin-secret:hover,.admin-secret:focus-visible { color:#ff526b; text-shadow:0 0 24px #ff2244; outline:none; }
 h1 { font-size:clamp(2.2rem,5.5vw,4rem); letter-spacing:0.14em; font-weight:800; color:#fff; text-shadow:0 0 20px #ff2244; margin-bottom:0.4rem; text-align:center; }
 h2 { font-size:clamp(1.4rem,3vw,2rem); letter-spacing:0.12em; text-align:center; }
 h3 { font-size:0.95rem; letter-spacing:0.22em; color:#ffb7c1; font-weight:600; margin:14px 0 8px; text-align:center; }
@@ -89,7 +90,7 @@ tr.rowbtn:hover td { background:#17171d; }
 <canvas id="c"></canvas>
 <div id="ui">
   <div id="auth" class="screen active">
-    <h1>DEVIL CHESS</h1>
+    <h1><span class="admin-secret" role="button" tabindex="0" aria-label="Acceso de administrador" onclick="openAdminLogin()">D</span>EVIL CHESS</h1>
     <p class="sub">Una pieza. Dieciséis peones. Cada sacrificio cuenta.</p>
     <div id="auth-ask">
       <p class="lead" style="margin-top:18px">¿Ya has jugado?</p>
@@ -100,7 +101,6 @@ tr.rowbtn:hover td { background:#17171d; }
       <p class="lead" id="auth-title">Entra con tu cuenta</p>
       <input id="auth-name" type="text" maxlength="16" autocomplete="username" placeholder="Nombre de usuario">
       <input id="auth-pass" type="password" maxlength="72" autocomplete="current-password" placeholder="Contraseña">
-      <input id="auth-admin-code" type="password" maxlength="100" autocomplete="off" placeholder="Código de administrador (opcional)">
       <p class="err" id="auth-err"></p>
       <button class="btn" id="auth-submit" onclick="authSubmit()">ENTRAR</button>
       <button class="btn ghost small" onclick="authBack()">ATRÁS</button>
@@ -108,7 +108,7 @@ tr.rowbtn:hover td { background:#17171d; }
   </div>
 
   <div id="menu" class="screen">
-    <h1>DEVIL CHESS</h1>
+    <h1><span class="admin-secret" role="button" tabindex="0" aria-label="Acceso de administrador" onclick="openAdminLogin()">D</span>EVIL CHESS</h1>
     <p class="who" id="menu-user"></p>
     <button class="btn" onclick="showScreen('pieces')">JUGAR</button>
     <button class="btn" onclick="openPartidas()">TUS PARTIDAS</button>
@@ -476,12 +476,14 @@ const PROGRESS = [
     ['2.0.1', 'Inicio de sesión con contraseña y dificultad del peón (fácil, normal y difícil) con su propio ranking']
   ]},
   { date: '25/12/26', items: [
-    ['2.1', 'Añadido el alfil: dash con Q, planeo y cambio de dirección en el aire, velocidad acumulada y cambio de perspectiva con W y S. 10 niveles nuevos y apartados del alfil en Tus partidas, Ajustes y Niveles']
+    ['2.3', 'Empezando a crear el alfil. Creé una cuenta admin y las primeras personas las prueban. Mejorando movimientos de peón y nerfeando niveles de caballo.']
   ]}
 ];
 
 /* ================= CUENTAS ================= */
 let authMode = 'old';
+
+function openAdminLogin() { window.location.href = 'admin.html'; }
 
 function authChoice(already) {
   authMode = already ? 'old' : 'new';
@@ -546,7 +548,6 @@ async function authSubmit() {
   if (!dcSupabase) return authFail('No se pudo conectar con el servidor. Recarga el juego.');
   const raw = document.getElementById('auth-name').value;
   const pass = document.getElementById('auth-pass').value;
-  const adminCode = document.getElementById('auth-admin-code').value.trim();
   const name = normName(raw);
   if (!/^[a-zA-Z0-9_-]{2,16}$/.test(name)) return authFail('Usa 2–16 caracteres: letras, números, guion o guion bajo.');
   if (pass.length < 8) return authFail('La contraseña necesita al menos 8 caracteres.');
@@ -569,17 +570,10 @@ async function authSubmit() {
       if (authError) throw authError;
     }
     const profile = await loadCloudUser(authData.user, name, authMode === 'new');
-    if (adminCode) {
-      const { data: redeemed, error } = await dcSupabase.rpc('redeem_admin_code', { p_code: adminCode });
-      if (error) throw error;
-      if (!redeemed) throw new Error('Código de administrador incorrecto o ya utilizado. Tu cuenta se ha creado como jugador.');
-      profile.role = 'admin';
-    }
     initAudio();
     document.getElementById('auth-ask').style.display = 'block';
     document.getElementById('auth-form').style.display = 'none';
     document.getElementById('auth-pass').value = '';
-    document.getElementById('auth-admin-code').value = '';
     updateMenuUser();
     showScreen('menu');
     playTone(520, 0.09); setTimeout(() => playTone(700, 0.1), 80);
