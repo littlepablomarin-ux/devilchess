@@ -30,7 +30,7 @@ main{width:min(1180px,94vw);margin:38px auto 70px}.brand{letter-spacing:.18em;co
   <div class="stat"><strong id="attemptCount">—</strong><span>Intentos guardados</span></div>
   <div class="stat"><strong id="progressCount">—</strong><span>Entradas de progreso</span></div>
  </div>
- <section id="createAdminPanel" class="panel hidden"><h2>Crear administrador</h2><p class="small">Solo ADMIN CENTRAL puede crear cuentas. Elige el rango y entrega al nuevo administrador sus credenciales en privado.</p><div class="cols"><label>Nombre de usuario<input id="newAdminUser" autocomplete="off" placeholder="Ej. ADMIN_NUEVO"></label><label>Contraseña inicial<input id="newAdminPass" type="password" autocomplete="new-password" placeholder="Mínimo 8 caracteres"></label></div><label>Tipo de administrador<select id="newAdminRole"><option value="admin">ADMIN · Solo consulta</option><option value="central_admin">ADMIN CENTRAL · Gestión completa</option></select></label><div class="actions"><button id="createAdminBtn">CREAR CUENTA</button></div><p id="createAdminMsg" class="small"></p></section><section id="usersPanel" class="panel"><h2>Jugadores</h2><p class="small">Pulsa una cuenta para abrir su ficha completa. El estado conectado se calcula con la última señal del juego (aprox. 90 segundos).</p><div class="table-wrap"><table><thead><tr><th>Usuario</th><th>Se unió</th><th>Última actividad</th><th>En qué nivel</th><th>Intentos</th></tr></thead><tbody id="usersBody"><tr><td colspan="5">Cargando…</td></tr></tbody></table></div></section>
+ <section id="createAdminPanel" class="panel hidden"><h2>Asignar administrador a una cuenta existente</h2><p class="small">Escribe el usuario de un jugador que ya esté registrado. No se crea una cuenta nueva ni se pierde su progreso.</p><div class="cols"><label>Usuario al que hacer administrador<input id="newAdminUser" autocomplete="off" placeholder="Ej. PABLO"></label><label>Contraseña para el dashboard<input id="newAdminPass" type="password" autocomplete="new-password" placeholder="Mínimo 8 caracteres"></label></div><label>Tipo de administrador<select id="newAdminRole"><option value="admin">ADMIN · Solo consulta</option><option value="central_admin">ADMIN CENTRAL · Gestión completa</option></select></label><div class="actions"><button id="createAdminBtn">ASIGNAR RANGO</button><button type="button" class="secondary" id="cancelAdminAssign">CANCELAR</button></div><p id="createAdminMsg" class="small"></p></section><section id="usersPanel" class="panel"><h2>Jugadores</h2><p class="small">Pulsa una cuenta para abrir su ficha completa. El estado conectado se calcula con la última señal del juego (aprox. 90 segundos).</p><div class="table-wrap"><table><thead><tr><th>Usuario</th><th>Se unió</th><th>Última actividad</th><th>En qué nivel</th><th>Intentos</th></tr></thead><tbody id="usersBody"><tr><td colspan="5">Cargando…</td></tr></tbody></table></div></section>
  <section id="playerPanel" class="panel hidden"><div class="top"><h2 id="playerTitle">Cuenta</h2><button class="secondary" id="closePlayer">CERRAR</button></div><div id="playerDetails">Cargando cuenta…</div></section>
  <section id="progressAdminPanel" class="panel"><h2>Editar progreso del juego</h2><p class="small">Estas entradas se publican en el menú Progreso cuando el juego esté conectado a Supabase.</p><input id="entryId" type="hidden"><div class="cols"><label>Versión<input id="version" placeholder="2.2"></label><label>Fecha<input id="entryDate" type="date"></label></div><label>Descripción<textarea id="entryContent" placeholder="Describe el cambio…"></textarea></label><div class="actions"><button id="saveEntry">GUARDAR ENTRADA</button><button class="secondary" id="clearEntry">LIMPIAR</button></div><div id="progressList"></div></section>
  <p id="status" class="muted small"></p>
@@ -175,28 +175,12 @@ main{width:min(1180px,94vw);margin:38px auto 70px}.brand{letter-spacing:.18em;co
   try{
    if(action==='role'){
     if(profile.username==='PMS'){msg('La cuenta PMS está protegida.',true);return;}
-    const holder=el('playerDetails');
-    const previous=holder.querySelector('#adminRoleSetup');
-    if(previous){previous.remove();return;}
-    const actions=holder.querySelector('.user-actions');
-    const form=document.createElement('section');
-    form.id='adminRoleSetup';
-    form.className='panel';
-    form.innerHTML='<h3>Asignar rango de administrador</h3><p class="small">Cuenta existente: el usuario no cambiará. Establece la contraseña que le entregarás para entrar al dashboard.</p><form id="adminRoleForm"><label>Nombre de usuario<input value="'+esc(profile.username||'')+'" readonly></label><label>Contraseña para el dashboard<input id="adminRolePassword" type="password" minlength="8" autocomplete="new-password" placeholder="Mínimo 8 caracteres" required></label><label>Tipo de administrador<select id="adminRoleType"><option value="admin" '+(profile.role==='admin'?'selected':'')+'>ADMIN · Solo consulta</option><option value="central_admin" '+(profile.role==='central_admin'?'selected':'')+'>ADMIN CENTRAL · Gestión completa</option></select></label><div class="actions"><button type="submit">GUARDAR RANGO Y CONTRASEÑA</button><button type="button" class="secondary" id="cancelAdminRole">CANCELAR</button></div><p id="adminRoleMessage" class="small"></p></form>';
-    actions.insertAdjacentElement('afterend',form);
-    el('cancelAdminRole').onclick=()=>form.remove();
-    el('adminRoleForm').onsubmit=async ev=>{
-     ev.preventDefault();
-     const password=el('adminRolePassword').value,role=el('adminRoleType').value;
-     const status=el('adminRoleMessage');status.textContent='Guardando…';
-     try{
-      const result=await adminAction({action:'set_admin_credentials',userId:selectedPlayerId,role,password});
-      status.textContent='Rango actualizado. Usuario: '+result.loginId+'. Contraseña establecida correctamente.';
-      el('adminRolePassword').value='';
-      await refresh();await showPlayer(selectedPlayerId);
-      msg('Rango y contraseña actualizados.');
-     }catch(e){status.textContent=e.message||String(e);}
-    };
+    el('createAdminPanel').classList.remove('hidden');
+    el('newAdminUser').value=profile.username||'';
+    el('newAdminPass').value='';
+    el('newAdminRole').value='admin';
+    el('createAdminMsg').textContent='Cuenta seleccionada: '+(profile.username||'')+'. Puedes cambiar el usuario si lo necesitas.';
+    el('createAdminPanel').scrollIntoView({behavior:'smooth',block:'center'});
    }else if(action==='ban'){
     const ban=!profile.is_banned;
     if(!confirm(ban?'¿Bloquear esta cuenta?':'¿Desbloquear esta cuenta?'))return;
@@ -235,13 +219,14 @@ main{width:min(1180px,94vw);margin:38px auto 70px}.brand{letter-spacing:.18em;co
  }
  el('createAdminBtn').onclick=async()=>{
   const username=el('newAdminUser').value.trim(),password=el('newAdminPass').value,role=el('newAdminRole').value;
-  el('createAdminMsg').textContent='Creando cuenta…';
+  const status=el('createAdminMsg');status.textContent='Actualizando cuenta existente…';
   try{
-   const r=await adminAction({action:'create_admin',username,password,role});
-   el('createAdminMsg').textContent='Cuenta creada: '+r.loginId+' · '+(r.role==='central_admin'?'ADMIN CENTRAL':'ADMIN')+'. Entrega la contraseña inicial en privado.';
-   el('newAdminUser').value='';el('newAdminPass').value='';await refresh();
-  }catch(e){el('createAdminMsg').textContent=e.message||String(e);}
+   const r=await adminAction({action:'set_admin_by_username',username,password,role});
+   status.textContent='Hecho. '+r.username+' ya es '+(r.role==='central_admin'?'ADMIN CENTRAL':'ADMIN')+'. Acceso: '+r.loginId;
+   el('newAdminPass').value='';await refresh();
+  }catch(e){status.textContent=e.message||String(e);}
  };
+ el('cancelAdminAssign').onclick=()=>{el('createAdminPanel').classList.add('hidden');el('newAdminPass').value='';};
  el('loginBtn').onclick=enter;el('password').addEventListener('keydown',e=>{if(e.key==='Enter')enter()});
  el('refreshBtn').onclick=refresh;el('logoutBtn').onclick=async()=>{
   app.classList.add('hidden');login.classList.remove('hidden');
