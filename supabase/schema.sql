@@ -418,3 +418,79 @@ for each row execute function public.guard_player_economy_fields();
 drop policy if exists "Players send messages to admins" on public.player_messages;
 create policy "Players send messages to admins" on public.player_messages
   for insert to authenticated with check (user_id=(select auth.uid()) and sent_by is null);
+
+-- World leaderboard: public read-only records, written through an authenticated RPC.
+create table if not exists public.world_records (
+  id bigint generated always as identity primary key,
+  user_id uuid not null references public.profiles(id) on delete cascade,
+  username text not null,
+  piece text not null check (piece in ('peon','caballo')),
+  diff text not null check (diff in ('easy','normal','hard','-')),
+  level integer not null check (level between 1 and 10),
+  best_time numeric(8,1) not null check (best_time >= 0),
+  time_at timestamptz not null default now(),
+  least_deaths integer not null check (least_deaths >= 0),
+  deaths_at timestamptz not null default now(),
+  unique(user_id,piece,diff,level),
+  check ((piece='peon' and diff in ('easy','normal','hard')) or (piece='caballo' and diff='-'))
+);
+create index if not exists world_records_time_idx on public.world_records(piece,diff,level,best_time,least_deaths,time_at);
+create index if not exists world_records_deaths_idx on public.world_records(piece,diff,level,least_deaths,best_time,deaths_at);
+alter table public.world_records enable row level security;
+revoke all on public.world_records from anon,authenticated;
+grant select on public.world_records to anon,authenticated;
+drop policy if exists "Anyone can read world records" on public.world_records;
+create policy "Anyone can read world records" on public.world_records for select to anon,authenticated using (true);
+
+create or replace function public.submit_world_record(p_piece text,p_diff text,p_level integer,p_time numeric,p_deaths integer)
+returns jsonb language plpgsql security definer set search_path = ''
+as $function$
+declare
+  v_user uuid := auth.uid();
+  v_name text;
+  v_old public.world_records%rowtype;
+  v_time_updated boolean;
+  v_deaths_updated boolean;
+  v_best_time numeric(8,1);
+  v_time_at timestamptz;
+  v_least_deaths integer;
+  v_deaths_at timestamptz;
+  v_time_rank integer;
+  v_deaths_rank integer;
+begin
+  if v_user is null then raise exception 'Debes iniciar sesión.'; end if;
+  if p_piece not in ('peon','caballo') then raise exception 'Ficha no válida.'; end if;
+  if p_piece='peon' and p_diff not in ('easy','normal','hard') then raise exception 'Dificultad no válida.'; end if;
+  if p_piece='caballo' and p_diff<>'-' then raise exception 'Dificultad no válida.'; end if;
+  if p_level < 1 or p_level > 10 or p_time < 0 or p_deaths < 0 then raise exception 'Registro no válido.'; end if;
+  select coalesce(username,'Jugador') into v_name from public.profiles where id=v_user;
+  if v_name is null then raise exception 'No se encontró el perfil del jugador.'; end if;
+  select * into v_old from public.world_records where user_id=v_user and piece=p_piece and diff=p_diff and level=p_level;
+  if found then
+    v_time_updated := p_time < v_old.best_time;
+    v_deaths_updated := p_deaths < v_old.least_deaths;
+  else
+    v_time_updated := true;
+    v_deaths_updated := true;
+  end if;
+  insert into public.world_records(user_id,username,piece,diff,level,best_time,time_at,least_deaths,deaths_at)
+  values(v_user,v_name,p_piece,p_diff,p_level,p_time,now(),p_deaths,now())
+  on conflict(user_id,piece,diff,level) do update set
+    username=excluded.username,
+    best_time=least(public.world_records.best_time,excluded.best_time),
+    time_at=case when excluded.best_time < public.world_records.best_time then now() else public.world_records.time_at end,
+    least_deaths=least(public.world_records.least_deaths,excluded.least_deaths),
+    deaths_at=case when excluded.least_deaths < public.world_records.least_deaths then now() else public.world_records.deaths_at end;
+  select best_time,time_at,least_deaths,deaths_at into v_best_time,v_time_at,v_least_deaths,v_deaths_at
+    from public.world_records where user_id=v_user and piece=p_piece and diff=p_diff and level=p_level;
+  select count(*)+1 into v_time_rank from public.world_records w
+    where w.piece=p_piece and w.diff=p_diff and w.level=p_level
+      and (w.best_time,w.least_deaths,w.time_at)<(v_best_time,v_least_deaths,v_time_at);
+  select count(*)+1 into v_deaths_rank from public.world_records w
+    where w.piece=p_piece and w.diff=p_diff and w.level=p_level
+      and (w.least_deaths,w.best_time,w.deaths_at)<(v_least_deaths,v_best_time,v_deaths_at);
+  return jsonb_build_object('time_updated',v_time_updated,'deaths_updated',v_deaths_updated,'time_rank',v_time_rank,'deaths_rank',v_deaths_rank);
+end;
+$function$;
+revoke all on function public.submit_world_record(text,text,integer,numeric,integer) from public,anon;
+grant execute on function public.submit_world_record(text,text,integer,numeric,integer) to authenticated;
