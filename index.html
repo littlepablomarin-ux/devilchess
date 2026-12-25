@@ -270,6 +270,11 @@ function toggleMute(m) { muted = m; if (masterGain) masterGain.gain.value = mute
 const keys = {}, just = {};
 function clearJust() { for (const k in just) delete just[k]; }
 window.addEventListener('keydown', e => {
+  // Si se está escribiendo en un campo de texto, el teclado pertenece al formulario,
+  // no al juego (por ejemplo, al introducir el nombre de usuario).
+  const target = e.target;
+  if (target && (target.matches('input, textarea, select') || target.isContentEditable)) return;
+
   const c = e.code;
   if (['Space', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'KeyW', 'KeyA', 'KeyS', 'KeyD'].includes(c)) e.preventDefault();
   if (!keys[c]) just[c] = true;
