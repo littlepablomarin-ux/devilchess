@@ -1,0 +1,115 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>DEVIL CHESS · Admin</title>
+<style>
+:root{color-scheme:dark;--bg:#090b12;--panel:#121725;--line:#263047;--muted:#9aa6bd;--blue:#61c7ff;--white:#f4f7ff;--red:#ff7272}
+*{box-sizing:border-box}body{margin:0;background:radial-gradient(ellipse at top,#17243b 0,#090b12 55%);color:var(--white);font:15px/1.5 system-ui,-apple-system,Segoe UI,sans-serif;min-height:100vh}
+main{width:min(1180px,94vw);margin:38px auto 70px}.brand{letter-spacing:.18em;color:var(--blue);font-size:12px;font-weight:800}.top{display:flex;justify-content:space-between;align-items:center;gap:16px;margin-bottom:26px}h1{font-size:clamp(28px,5vw,44px);margin:5px 0}h2{font-size:19px;margin:0 0 15px}p{color:var(--muted)}.panel{background:rgba(18,23,37,.94);border:1px solid var(--line);border-radius:16px;padding:22px;margin:18px 0;box-shadow:0 12px 35px #0003}.login{max-width:430px;margin:9vh auto}.grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:13px}.stat{background:#0d1422;border:1px solid var(--line);border-radius:12px;padding:17px}.stat strong{display:block;font-size:30px;color:var(--blue)}.stat span{color:var(--muted);font-size:13px}input,textarea,button{font:inherit}input,textarea{width:100%;background:#080e19;border:1px solid #35435e;border-radius:9px;color:white;padding:11px;margin:6px 0 13px}textarea{min-height:100px;resize:vertical}button{border:1px solid #3c5975;border-radius:9px;padding:10px 15px;background:#18304b;color:white;cursor:pointer;font-weight:700}button:hover{border-color:var(--blue)}button.secondary{background:transparent}button.danger{border-color:#7c3d4a;background:#3a1d2a}.actions{display:flex;gap:9px;flex-wrap:wrap}.muted{color:var(--muted)}.error{color:var(--red);white-space:pre-wrap}.ok{color:#7ee0b1}.table-wrap{overflow:auto}table{width:100%;border-collapse:collapse;min-width:720px}th,td{text-align:left;padding:11px;border-bottom:1px solid var(--line);vertical-align:top}th{color:var(--muted);font-size:12px;text-transform:uppercase;letter-spacing:.07em}tr[data-id]{cursor:pointer}tr[data-id]:hover{background:#ffffff08}.cols{display:grid;grid-template-columns:1fr 1fr;gap:16px}.hidden{display:none!important}.tag{display:inline-block;padding:3px 8px;border:1px solid #3a526f;border-radius:30px;color:#b8dfff;font-size:12px}.small{font-size:12px}.entry{display:flex;justify-content:space-between;gap:12px;align-items:flex-start;padding:12px 0;border-bottom:1px solid var(--line)}@media(max-width:760px){.grid{grid-template-columns:repeat(2,minmax(0,1fr))}.cols{grid-template-columns:1fr}.top{align-items:flex-start;flex-direction:column}.panel{padding:16px}}
+</style>
+<script src="supabase-config.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+</head>
+<body><main>
+<div id="login" class="panel login">
+ <div class="brand">DEVIL CHESS / CONTROL ROOM</div><h1>ADMIN</h1>
+ <p>Acceso privado para gestionar el juego y consultar estadísticas.</p>
+ <label>Correo de administrador<input id="email" type="email" autocomplete="username"></label>
+ <label>Contraseña<input id="password" type="password" autocomplete="current-password"></label>
+ <button id="loginBtn">ENTRAR</button><p id="loginMsg" class="error"></p>
+</div>
+<div id="app" class="hidden">
+ <div class="top"><div><div class="brand">DEVIL CHESS / CONTROL ROOM</div><h1>Dashboard</h1><p class="muted">Estadísticas de juego y gestión del progreso.</p></div><div class="actions"><a href="./" style="color:var(--blue);align-self:center">Volver al juego ↗</a><button class="secondary" id="refreshBtn">ACTUALIZAR</button><button class="secondary" id="logoutBtn">CERRAR SESIÓN</button></div></div>
+ <div class="grid">
+  <div class="stat"><strong id="userCount">—</strong><span>Usuarios registrados</span></div>
+  <div class="stat"><strong id="activeCount">—</strong><span>Activos en 7 días</span></div>
+  <div class="stat"><strong id="attemptCount">—</strong><span>Intentos guardados</span></div>
+  <div class="stat"><strong id="progressCount">—</strong><span>Entradas de progreso</span></div>
+ </div>
+ <section class="panel"><h2>Jugadores</h2><p class="small">Pulsa un jugador para ver sus tiempos. “Atascado” se estima con su último nivel registrado, no con su ubicación física.</p><div class="table-wrap"><table><thead><tr><th>Usuario</th><th>Se unió</th><th>Última actividad</th><th>En qué nivel</th><th>Intentos</th></tr></thead><tbody id="usersBody"><tr><td colspan="5">Cargando…</td></tr></tbody></table></div></section>
+ <section id="playerPanel" class="panel hidden"><div class="top"><h2 id="playerTitle">Jugador</h2><button class="secondary" id="closePlayer">CERRAR</button></div><div class="table-wrap"><table><thead><tr><th>Pieza</th><th>Nivel</th><th>Dificultad</th><th>Tiempo</th><th>Muertes</th><th>Fecha</th></tr></thead><tbody id="attemptsBody"></tbody></table></div></section>
+ <section class="panel"><h2>Editar progreso del juego</h2><p class="small">Estas entradas se publican en el menú Progreso cuando el juego esté conectado a Supabase.</p><input id="entryId" type="hidden"><div class="cols"><label>Versión<input id="version" placeholder="2.2"></label><label>Fecha<input id="entryDate" type="date"></label></div><label>Descripción<textarea id="entryContent" placeholder="Describe el cambio…"></textarea></label><div class="actions"><button id="saveEntry">GUARDAR ENTRADA</button><button class="secondary" id="clearEntry">LIMPIAR</button></div><div id="progressList"></div></section>
+ <p id="status" class="muted small"></p>
+</div>
+</main>
+<script>
+(() => {
+ const cfg=window.DEVIL_CHESS_SUPABASE||{};
+ const ready=cfg.url&&cfg.anonKey&&!cfg.url.includes("PEGA_AQUI")&&!cfg.anonKey.includes("PEGA_AQUI")&&window.supabase;
+ const login=document.getElementById('login'), app=document.getElementById('app');
+ let client=null, profiles=[], attempts=[];
+ const el=id=>document.getElementById(id);
+ const msg=(s,bad=false)=>{el('status').textContent=s;el('status').className=bad?'error small':'muted small'};
+ const date=v=>v?new Date(v).toLocaleString('es-ES'):'—';
+ const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+ function fmt(t){return Number(t||0).toFixed(1)+' s'}
+ if(!ready){el('loginMsg').textContent='Falta conectar Supabase. Sigue SUPABASE_SETUP.md y completa supabase-config.js.';el('loginBtn').disabled=true;return}
+ client=window.supabase.createClient(cfg.url,cfg.anonKey);
+ async function adminCheck(){
+  const {data:{user}}=await client.auth.getUser();
+  if(!user)return false;
+  const {data,error}=await client.from('profiles').select('role').eq('id',user.id).single();
+  if(error||data?.role!=='admin'){await client.auth.signOut();el('loginMsg').textContent='Esta cuenta no tiene permisos de administrador.';return false}
+  return true;
+ }
+ async function enter(){
+  el('loginMsg').textContent='';
+  const {error}=await client.auth.signInWithPassword({email:el('email').value.trim(),password:el('password').value});
+  if(error){el('loginMsg').textContent=error.message;return}
+  if(!await adminCheck())return;
+  login.classList.add('hidden');app.classList.remove('hidden');await refresh();
+ }
+ async function refresh(){
+  msg('Actualizando estadísticas…');
+  const [p,a,g]=await Promise.all([
+   client.from('profiles').select('id,username,role,created_at,last_seen,current_piece,current_level,current_diff').order('created_at',{ascending:false}),
+   client.from('attempts').select('id,user_id,piece,diff,level,time_seconds,deaths,created_at').order('created_at',{ascending:false}).limit(10000),
+   client.from('progress_entries').select('*').order('sort_order').order('entry_date')
+  ]);
+  if(p.error||a.error||g.error){msg([p.error?.message,a.error?.message,g.error?.message].filter(Boolean).join(' · '),true);return}
+  profiles=p.data||[];attempts=a.data||[];
+  el('userCount').textContent=profiles.length;
+  const week=Date.now()-7*86400000;
+  el('activeCount').textContent=profiles.filter(x=>x.last_seen&&new Date(x.last_seen).getTime()>week).length;
+  el('attemptCount').textContent=attempts.length;el('progressCount').textContent=(g.data||[]).length;
+  renderUsers();renderProgress(g.data||[]);msg('Datos actualizados.');
+ }
+ function renderUsers(){
+  el('usersBody').innerHTML=profiles.map(u=>{
+   const n=attempts.filter(a=>a.user_id===u.id).length;
+   const level=u.current_piece?(u.current_piece.toUpperCase()+' · '+(u.current_level||'?')):'Sin actividad registrada';
+   return '<tr data-id="'+esc(u.id)+'"><td><b>'+esc(u.username)+'</b> '+(u.role==='admin'?'<span class="tag">ADMIN</span>':'')+'</td><td>'+date(u.created_at)+'</td><td>'+date(u.last_seen)+'</td><td>'+esc(level)+'</td><td>'+n+'</td></tr>';
+  }).join('')||'<tr><td colspan="5">Todavía no hay jugadores sincronizados.</td></tr>';
+  el('usersBody').querySelectorAll('tr[data-id]').forEach(tr=>tr.addEventListener('click',()=>showPlayer(tr.dataset.id)));
+ }
+ function showPlayer(id){
+  const u=profiles.find(x=>x.id===id);if(!u)return;
+  el('playerTitle').textContent=u.username+' · Historial';
+  const list=attempts.filter(a=>a.user_id===id);
+  el('attemptsBody').innerHTML=list.map(a=>'<tr><td>'+esc(a.piece)+'</td><td>'+a.level+'</td><td>'+esc(a.diff)+'</td><td>'+fmt(a.time_seconds)+'</td><td>'+a.deaths+'</td><td>'+date(a.created_at)+'</td></tr>').join('')||'<tr><td colspan="6">Sin intentos sincronizados.</td></tr>';
+  el('playerPanel').classList.remove('hidden');
+ }
+ function clearEntry(){el('entryId').value='';el('version').value='';el('entryDate').value=new Date().toISOString().slice(0,10);el('entryContent').value=''}
+ function renderProgress(rows){
+  el('progressList').innerHTML=rows.map(r=>'<div class="entry"><div><b>'+esc(r.version)+'</b> · '+esc(r.entry_date)+'<p>'+esc(r.content)+'</p></div><div class="actions"><button class="secondary" data-edit="'+r.id+'">EDITAR</button><button class="danger" data-delete="'+r.id+'">BORRAR</button></div></div>').join('')||'<p class="muted">Aún no hay entradas.</p>';
+  el('progressList').querySelectorAll('[data-edit]').forEach(b=>b.onclick=()=>{const r=rows.find(x=>x.id===b.dataset.edit);el('entryId').value=r.id;el('version').value=r.version;el('entryDate').value=r.entry_date;el('entryContent').value=r.content;window.scrollTo({top:document.body.scrollHeight,behavior:'smooth'})});
+  el('progressList').querySelectorAll('[data-delete]').forEach(b=>b.onclick=async()=>{if(!confirm('¿Borrar esta entrada?'))return;const {error}=await client.from('progress_entries').delete().eq('id',b.dataset.delete);if(error)msg(error.message,true);else await refresh()});
+ }
+ el('loginBtn').onclick=enter;el('password').addEventListener('keydown',e=>{if(e.key==='Enter')enter()});
+ el('refreshBtn').onclick=refresh;el('logoutBtn').onclick=async()=>{await client.auth.signOut();app.classList.add('hidden');login.classList.remove('hidden')};
+ el('closePlayer').onclick=()=>el('playerPanel').classList.add('hidden');
+ el('clearEntry').onclick=clearEntry;
+ el('saveEntry').onclick=async()=>{
+  const id=el('entryId').value, version=el('version').value.trim(), entry_date=el('entryDate').value, content=el('entryContent').value.trim();
+  if(!version||!entry_date||!content){msg('Completa versión, fecha y descripción.',true);return}
+  const {data:{user}}=await client.auth.getUser();
+  const payload={version,entry_date,content,updated_by:user.id,updated_at:new Date().toISOString()};
+  const q=id?client.from('progress_entries').update(payload).eq('id',id):client.from('progress_entries').insert(payload);
+  const {error}=await q;if(error){msg(error.message,true);return}clearEntry();await refresh();
+ };
+ client.auth.getSession().then(async({data})=>{if(data.session&&await adminCheck()){login.classList.add('hidden');app.classList.remove('hidden');refresh()}});
+})();
+</script>
+</body></html>
