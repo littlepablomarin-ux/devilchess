@@ -30,9 +30,9 @@ main{width:min(1180px,94vw);margin:38px auto 70px}.brand{letter-spacing:.18em;co
   <div class="stat"><strong id="attemptCount">—</strong><span>Intentos guardados</span></div>
   <div class="stat"><strong id="progressCount">—</strong><span>Entradas de progreso</span></div>
  </div>
- <section class="panel"><h2>Jugadores</h2><p class="small">Pulsa una cuenta para abrir su ficha completa. El estado conectado se calcula con la última señal del juego (aprox. 90 segundos).</p><div class="table-wrap"><table><thead><tr><th>Usuario</th><th>Se unió</th><th>Última actividad</th><th>En qué nivel</th><th>Intentos</th></tr></thead><tbody id="usersBody"><tr><td colspan="5">Cargando…</td></tr></tbody></table></div></section>
+ <section id="createAdminPanel" class="panel hidden"><h2>Crear administrador</h2><p class="small">Solo ADMIN CENTRAL puede crear cuentas. Elige el rango y entrega al nuevo administrador sus credenciales en privado.</p><div class="cols"><label>Nombre de usuario<input id="newAdminUser" autocomplete="off" placeholder="Ej. ADMIN_NUEVO"></label><label>Contraseña inicial<input id="newAdminPass" type="password" autocomplete="new-password" placeholder="Mínimo 8 caracteres"></label></div><label>Tipo de administrador<select id="newAdminRole"><option value="admin">ADMIN · Solo consulta</option><option value="central_admin">ADMIN CENTRAL · Gestión completa</option></select></label><div class="actions"><button id="createAdminBtn">CREAR CUENTA</button></div><p id="createAdminMsg" class="small"></p></section><section id="usersPanel" class="panel"><h2>Jugadores</h2><p class="small">Pulsa una cuenta para abrir su ficha completa. El estado conectado se calcula con la última señal del juego (aprox. 90 segundos).</p><div class="table-wrap"><table><thead><tr><th>Usuario</th><th>Se unió</th><th>Última actividad</th><th>En qué nivel</th><th>Intentos</th></tr></thead><tbody id="usersBody"><tr><td colspan="5">Cargando…</td></tr></tbody></table></div></section>
  <section id="playerPanel" class="panel hidden"><div class="top"><h2 id="playerTitle">Cuenta</h2><button class="secondary" id="closePlayer">CERRAR</button></div><div id="playerDetails">Cargando cuenta…</div></section>
- <section class="panel"><h2>Editar progreso del juego</h2><p class="small">Estas entradas se publican en el menú Progreso cuando el juego esté conectado a Supabase.</p><input id="entryId" type="hidden"><div class="cols"><label>Versión<input id="version" placeholder="2.2"></label><label>Fecha<input id="entryDate" type="date"></label></div><label>Descripción<textarea id="entryContent" placeholder="Describe el cambio…"></textarea></label><div class="actions"><button id="saveEntry">GUARDAR ENTRADA</button><button class="secondary" id="clearEntry">LIMPIAR</button></div><div id="progressList"></div></section>
+ <section id="progressAdminPanel" class="panel"><h2>Editar progreso del juego</h2><p class="small">Estas entradas se publican en el menú Progreso cuando el juego esté conectado a Supabase.</p><input id="entryId" type="hidden"><div class="cols"><label>Versión<input id="version" placeholder="2.2"></label><label>Fecha<input id="entryDate" type="date"></label></div><label>Descripción<textarea id="entryContent" placeholder="Describe el cambio…"></textarea></label><div class="actions"><button id="saveEntry">GUARDAR ENTRADA</button><button class="secondary" id="clearEntry">LIMPIAR</button></div><div id="progressList"></div></section>
  <p id="status" class="muted small"></p>
 </div>
 </main>
@@ -82,6 +82,22 @@ main{width:min(1180px,94vw);margin:38px auto 70px}.brand{letter-spacing:.18em;co
  }
  async function refresh(){
   msg('Actualizando estadísticas…');
+  if(window.DEVIL_CHESS_ADMIN_ROLE!=='central_admin'){
+   const d=await adminAction({action:'dashboard_stats'});
+   el('userCount').textContent=d.users;
+   el('activeCount').textContent='—';
+   el('attemptCount').textContent=d.attempts;
+   el('progressCount').textContent=d.progress;
+   el('usersPanel').classList.add('hidden');
+   el('playerPanel').classList.add('hidden');
+   el('progressAdminPanel').classList.add('hidden');
+   el('createAdminPanel').classList.add('hidden');
+   msg('Modo ADMIN: dashboard de solo consulta.');
+   return;
+  }
+  el('usersPanel').classList.remove('hidden');
+  el('progressAdminPanel').classList.remove('hidden');
+  el('createAdminPanel').classList.remove('hidden');
   const [p,a,g]=await Promise.all([
    adminAction({action:'list_users'}),
    client.from('attempts').select('id,user_id,piece,diff,level,time_seconds,deaths,created_at').order('created_at',{ascending:false}).limit(10000),
@@ -92,7 +108,8 @@ main{width:min(1180px,94vw);margin:38px auto 70px}.brand{letter-spacing:.18em;co
   el('userCount').textContent=profiles.length;
   const week=Date.now()-7*86400000;
   el('activeCount').textContent=profiles.filter(x=>x.last_seen&&new Date(x.last_seen).getTime()>week).length;
-  el('attemptCount').textContent=attempts.length;el('progressCount').textContent=(g.data||[]).length;
+  el('attemptCount').textContent=attempts.length;
+  el('progressCount').textContent=(g.data||[]).length;
   renderUsers();renderProgress(g.data||[]);msg('Datos actualizados.');
  }
 
@@ -141,7 +158,7 @@ main{width:min(1180px,94vw);margin:38px auto 70px}.brand{letter-spacing:.18em;co
    const stats=[['Partidas guardadas',st.total||0],['Muertes registradas',st.deaths||0],['Mejor tiempo',st.bestTime==null?'—':fmt(st.bestTime)],['Piezas jugadas',(st.pieces||[]).join(', ')||'—'],['Nivel más alto',st.maxLevel||0]];
    const detailGrid=arr=>'<div class="detail-grid">'+arr.map(x=>'<div class="detail-item"><b>'+esc(x[0])+'</b><span>'+esc(x[1])+'</span></div>').join('')+'</div>';
    const actions='<div class="user-actions">'+
-    '<button data-user-action="role">'+(p.role==='admin'?'QUITAR ADMIN':'HACER ADMIN')+'</button>'+
+    '<button data-user-action="role">'+(p.role==='admin'?'QUITAR ADMIN':(p.role==='central_admin'?'QUITAR ADMIN CENTRAL':'HACER ADMIN'))+'</button>'+
     '<button data-user-action="ban" class="secondary">'+(p.is_banned?'DESBLOQUEAR':'BLOQUEAR')+'</button>'+
     '<button data-user-action="edit" class="secondary">EDITAR PERFIL</button>'+
     '<button data-user-action="message" class="secondary">ENVIAR MENSAJE</button>'+
@@ -157,7 +174,7 @@ main{width:min(1180px,94vw);margin:38px auto 70px}.brand{letter-spacing:.18em;co
   if(!selectedPlayerId)return;
   try{
    if(action==='role'){
-    const role=profile.role==='admin'?'player':'admin';
+    const role=profile.role==='admin'?'player':(profile.role==='central_admin'?'player':'admin');
     if(!confirm((role==='admin'?'¿Hacer administrador':'¿Quitar permisos de administrador a')+' esta cuenta?'))return;
     await adminAction({action:'set_role',userId:selectedPlayerId,role});
    }else if(action==='ban'){
@@ -196,6 +213,15 @@ main{width:min(1180px,94vw);margin:38px auto 70px}.brand{letter-spacing:.18em;co
   el('progressList').querySelectorAll('[data-edit]').forEach(b=>b.onclick=()=>{const r=rows.find(x=>x.id===b.dataset.edit);el('entryId').value=r.id;el('version').value=r.version;el('entryDate').value=r.entry_date;el('entryContent').value=r.content;window.scrollTo({top:document.body.scrollHeight,behavior:'smooth'})});
   el('progressList').querySelectorAll('[data-delete]').forEach(b=>b.onclick=async()=>{if(!confirm('¿Borrar esta entrada?'))return;const {error}=await client.from('progress_entries').delete().eq('id',b.dataset.delete);if(error)msg(error.message,true);else await refresh()});
  }
+ el('createAdminBtn').onclick=async()=>{
+  const username=el('newAdminUser').value.trim(),password=el('newAdminPass').value,role=el('newAdminRole').value;
+  el('createAdminMsg').textContent='Creando cuenta…';
+  try{
+   const r=await adminAction({action:'create_admin',username,password,role});
+   el('createAdminMsg').textContent='Cuenta creada: '+r.loginId+' · '+(r.role==='central_admin'?'ADMIN CENTRAL':'ADMIN')+'. Entrega la contraseña inicial en privado.';
+   el('newAdminUser').value='';el('newAdminPass').value='';await refresh();
+  }catch(e){el('createAdminMsg').textContent=e.message||String(e);}
+ };
  el('loginBtn').onclick=enter;el('password').addEventListener('keydown',e=>{if(e.key==='Enter')enter()});
  el('refreshBtn').onclick=refresh;el('logoutBtn').onclick=async()=>{
   app.classList.add('hidden');login.classList.remove('hidden');
