@@ -1359,6 +1359,16 @@ const Horse={
   }
 };
 
+function drawGlyph(glyph, cx, cy, size, color) {
+  ctx.save();
+  ctx.textAlign = 'center'; ctx.textBaseline = 'alphabetic';
+  ctx.font = size + 'px Georgia, "Times New Roman", serif';
+  ctx.shadowColor = 'rgba(0,0,0,.6)'; ctx.shadowBlur = 8;
+  ctx.fillStyle = color;
+  ctx.fillText(glyph, cx, cy);
+  ctx.restore();
+}
+
 /* ================= PIEZA: ALFIL ================= */
 const B_GRAV = 0.62, B_JUMP = -12.4, B_BASE_MAX = 4.2, B_BOOST_MAX = 5.6, B_ACCEL = 0.72, B_AIR_ACCEL = 0.55;
 const B_DASH_V = 16, B_DASH_FRAMES = 7, B_DASH_CD = 90;
