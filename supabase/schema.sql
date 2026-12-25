@@ -151,3 +151,61 @@ drop trigger if exists protect_profile_role_trigger on public.profiles;
 create trigger protect_profile_role_trigger
   before update on public.profiles
   for each row execute procedure public.protect_profile_role();
+
+
+-- One-time administrator invitation codes (store only SHA-256 hashes).
+create table if not exists public.admin_invite_codes (
+  code_hash text primary key,
+  created_at timestamptz not null default now()
+);
+alter table public.admin_invite_codes enable row level security;
+revoke all on public.admin_invite_codes from anon, authenticated;
+
+-- Redeem an invitation once; role changes are performed only inside this function.
+create or replace function public.redeem_admin_code(p_code text)
+returns boolean
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+  v_uid uuid := auth.uid();
+  v_hash text;
+begin
+  if v_uid is null or p_code is null or length(p_code) < 30 or length(p_code) > 100 then
+    return false;
+  end if;
+  v_hash := encode(extensions.digest(p_code, 'sha256'), 'hex');
+  delete from public.admin_invite_codes where code_hash = v_hash;
+  if not found then return false; end if;
+  perform set_config('app.admin_code_redeem', 'yes', true);
+  update public.profiles set role = 'admin', updated_at = now() where id = v_uid;
+  return found;
+end;
+$$;
+revoke all on function public.redeem_admin_code(text) from public, anon;
+grant execute on function public.redeem_admin_code(text) to authenticated;
+
+-- A role cannot be changed by a normal player, except by the one-use invite RPC.
+create or replace function public.protect_profile_role()
+returns trigger
+language plpgsql
+security definer
+set search_path = ''
+as $$
+begin
+  if old.role is distinct from new.role
+     and not public.is_admin()
+     and coalesce(current_setting('app.admin_code_redeem', true), '') <> 'yes'
+     and coalesce(current_setting('request.jwt.claim.role', true), '') <> 'service_role' then
+    raise exception 'Only an administrator can change account roles';
+  end if;
+  return new;
+end;
+$$;
+
+-- These functions are used internally by triggers/policies, not as public RPC endpoints.
+revoke execute on function public.handle_new_user() from public, anon, authenticated;
+revoke execute on function public.protect_profile_role() from public, anon, authenticated;
+revoke execute on function public.is_admin() from public, anon;
+grant execute on function public.is_admin() to authenticated;
