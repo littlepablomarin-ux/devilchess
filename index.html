@@ -678,7 +678,7 @@ const CONTROLS = {
     <p><b>ESC</b> Pausa.</p>`,
   alfil: `<p><b>← / →</b> Moverse. Cuanto más tiempo corras en la misma dirección, más velocidad acumulas.</p>
     <p><b>ESPACIO</b> Saltar. Mantenlo en el aire para planear y girar con ← →.</p>
-    <p><b>Q</b> Dash: impulso rapidísimo hacia donde te mueves. Tienes dos cargas y se recargan al tocar el suelo.</p>
+    <p><b>Q</b> Dash: impulso rapidísimo. Tiene 1,5 s de espera. El segundo dash en el aire solo se desbloquea si cambias de dirección respecto al primer dash; no puedes repetirlo hacia el mismo lado. Al tocar el suelo recuperas las dos cargas.</p>
     <p><b>W / S</b> Cambio de perspectiva (niveles 7 al 10): W te aleja y te hace más pequeño, S te acerca.</p>
     <p><b>PROFUNDIDAD</b> En los niveles de perspectiva el rojo es cerca y el amarillo lejos: solo puedes pisar las plataformas que están a tu profundidad.</p>
     <p><b>ESC</b> Pausa.</p>`
@@ -1365,7 +1365,7 @@ function drawGlyph(glyph, cx, cy, size, color) {
 
 /* ================= PIEZA: ALFIL ================= */
 const B_GRAV = 0.62, B_JUMP = -12.4, B_BASE_MAX = 4.2, B_BOOST_MAX = 5.6, B_ACCEL = 0.72, B_AIR_ACCEL = 0.55;
-const B_DASH_V = 16, B_DASH_FRAMES = 7, B_DASH_CD = 9;
+const B_DASH_V = 16, B_DASH_FRAMES = 7, B_DASH_CD = 90;
 const GROUND_Y = 430;
 const DEPTH_COLORS = ['#c2354a', '#c98a2e', '#d8c33a'];
 const DEPTH_NAMES = ['CERCA', 'MEDIO', 'LEJOS'];
@@ -1382,7 +1382,7 @@ const BISHOP_LEVELS = [
   { len: 3000, depth: false, start: 60, goal: 2860,
     platforms: [bg(0, 3000)],
     hints: [[260, '← → MOVERSE'], [640, 'ESPACIO SALTAR'], [1080, 'MANTÉN ESPACIO EN EL AIRE PARA PLANEAR'],
-            [1520, 'Q DASH'], [1960, 'Q OTRA VEZ EN EL AIRE: DOBLE DASH'], [2420, 'CORRE PARA GANAR VELOCIDAD']] },
+            [1520, 'Q DASH'], [1960, 'CAMBIA DE DIRECCIÓN EN EL AIRE Y PULSA Q: SEGUNDO DASH'], [2420, 'CORRE PARA GANAR VELOCIDAD']] },
   /* 2 · Hoyos: unos se pasan con salto y otros con dash */
   { len: 3700, depth: false, start: 60, goal: 3540,
     platforms: [bg(0, 560), bg(680, 520), bg(1400, 460), bg(1980, 500), bg(2680, 900)],
@@ -1422,7 +1422,7 @@ const BISHOP_LEVELS = [
   /* 7 · Perspectiva: rojo cerca, amarillo lejos */
   { len: 3980, depth: true, start: 60, goal: 3830,
     platforms: [bg(0, 560, 0), bg(690, 440, 1), bg(1260, 420, 0), bg(1810, 400, 1),
-                bg(2340, 380, 2), bg(2850, 420, 0), bg(3400, 480, 1)],
+                bg(2340, 380, 2), bg(2850, 420, 1), bg(3400, 480, 2)],
     spikes: [bs(1500, GROUND_Y - 14, 16, 0), bs(2550, GROUND_Y - 14, 16, 2), bs(3600, GROUND_Y - 14, 16, 1)],
     hints: [[200, 'ROJO: CERCA'], [760, 'SALTA Y PULSA W O S EN EL AIRE'], [1300, 'AMARILLO: LEJOS (W)']] },
   /* 8 · Perspectiva, dash y cambio a mitad */
@@ -1469,7 +1469,7 @@ const Bishop = {
     };
     this.p = {
       x: d.start, y: GROUND_Y - 26, w: 20, h: 26, vx: 0, vy: 0, onGround: true,
-      depth: 0, face: 1, dashT: 0, dashDir: 1, charges: 2, dashCD: 0, boost: 0,
+      depth: 0, face: 1, dashT: 0, dashDir: 1, lastDashDir: 0, airDashReady: false, charges: 2, dashCD: 0, boost: 0,
       glide: 1, depthCD: 0
     };
     const startPlat = this.lv.platforms.find(pl => d.start >= pl.x && d.start < pl.x + pl.w && Math.abs(pl.y - GROUND_Y) < 40);
@@ -1492,7 +1492,7 @@ const Bishop = {
     const r = this.respawn;
     Object.assign(this.p, {
       x: r.x, y: r.y, vx: 0, vy: 0, onGround: true, depth: r.depth,
-      dashT: 0, dashCD: 0, charges: 2, glide: 1, boost: 0
+      dashT: 0, dashCD: 0, lastDashDir: 0, airDashReady: false, charges: 2, glide: 1, boost: 0
     });
     this.fallers = [];
     updateHUD();
@@ -1548,12 +1548,16 @@ const Bishop = {
 
     /* Dash */
     if (p.dashCD > 0) p.dashCD--;
-    if (just['KeyQ'] && p.charges > 0 && p.dashCD === 0) {
+    if (!p.onGround && p.charges === 1 && p.lastDashDir && dir === -p.lastDashDir) p.airDashReady = true;
+    const canDash = p.charges === 2 || (p.charges === 1 && !p.onGround && p.airDashReady && dir === -p.lastDashDir);
+    if (just['KeyQ'] && canDash && p.dashCD === 0) {
       p.dashT = B_DASH_FRAMES;
       p.dashDir = dir || p.face;
       p.face = p.dashDir;
       p.vy = 0;
       p.charges--;
+      p.lastDashDir = p.dashDir;
+      p.airDashReady = false;
       p.dashCD = B_DASH_CD;
       playTone(700, 0.09, 'sawtooth', 0.09);
       spawnParticles(p.x + 10, p.y + 13, 8, '#9fd0ff');
@@ -1583,7 +1587,7 @@ const Bishop = {
         if (p.x + p.w <= pl.x || p.x >= pl.x + pl.w) continue;
         if (prevBottom <= pl.y + 8 && p.y + p.h >= pl.y) {
           p.y = pl.y - p.h; p.vy = 0; p.onGround = true;
-          p.charges = 2; p.glide = 1;
+          p.charges = 2; p.lastDashDir = 0; p.airDashReady = false; p.glide = 1;
           if (pl.w >= 120 || pl.safe) this.respawn = { x: clamp(p.x, pl.x + 10, pl.x + pl.w - 30), y: pl.y - p.h, depth: pl.d };
           break;
         }
