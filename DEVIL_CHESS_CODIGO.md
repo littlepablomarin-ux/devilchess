@@ -3,8 +3,8 @@
 Versión anterior al alfil, con el panel de administración reconectado.
 
 - **Piezas jugables:** peón y caballo; no incluye el motor del alfil.
-- **Cuentas:** inicio de sesión y registro con Supabase; la sesión se conserva.
-- **Partidas:** los intentos completados se sincronizan con Supabase y aparecen en el panel.
+- **Cuentas:** registro e inicio de sesión con Supabase; las cuentas locales antiguas siguen pudiendo entrar sin sincronización.
+- **Partidas:** los intentos completados se sincronizan con Supabase y aparecen en el panel cuando se usa una cuenta en la nube.
 - **Dashboard:** estadísticas de usuarios, actividad, intentos y edición del progreso.
 - **Progreso:** se carga desde `progress_entries` cuando hay conexión.
 - **Compatibilidad:** se conservan los motores, niveles y controles de la versión v2.0.
@@ -869,7 +869,17 @@ async function authSubmit() {
       document.getElementById('pass-input').value = '';
       showScreen('menu');
     } catch (e) {
-      err(e.message || 'No se pudo iniciar sesión.');
+      const localKey = n.toLowerCase(), localAccount = accounts[localKey];
+      if (authMode === 'login' && localAccount?.hash && localAccount.hash === hashPass(p)) {
+        dcAuthUserId = null;
+        playerName = localAccount.name;
+        store('dc-name', playerName);
+        document.getElementById('menu-player').textContent = 'Jugador: ' + playerName + ' · solo este dispositivo';
+        document.getElementById('pass-input').value = '';
+        showScreen('menu');
+      } else {
+        err(e.message || 'No se pudo iniciar sesión.');
+      }
     } finally { if (submit) submit.disabled = false; }
     return;
   }
