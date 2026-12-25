@@ -50,10 +50,23 @@ main{width:min(1180px,94vw);margin:38px auto 70px}.brand{letter-spacing:.18em;co
  if(!ready){el('loginMsg').textContent='Falta conectar Supabase. Sigue SUPABASE_SETUP.md y completa supabase-config.js.';el('loginBtn').disabled=true;return}
  client=window.supabase.createClient(cfg.url,cfg.anonKey,{auth:{storageKey:'devil-chess-admin-auth',persistSession:true,autoRefreshToken:true,detectSessionInUrl:false}});
  async function adminCheck(){
-  const {data:{user}}=await client.auth.getUser();
-  if(!user)return false;
-  const {data,error}=await client.from('profiles').select('role').eq('id',user.id).single();
-  if(error||!['admin','central_admin'].includes(data?.role)){await client.auth.signOut({scope:'local'});el('loginMsg').textContent='Esta cuenta no tiene permisos de administrador.';return false}
+  const {data:{user},error:userError}=await client.auth.getUser();
+  if(userError||!user){el('loginMsg').textContent='No se ha podido validar la sesión. Vuelve a iniciar sesión.';return false}
+  // La validación de rango se realiza en el servidor con la clave privada,
+  // evitando falsos negativos por las políticas RLS del perfil.
+  const result=await client.functions.invoke('admin-users',{body:{action:'get_me'}});
+  if(result.error||result.data?.error){
+   await client.auth.signOut({scope:'local'});
+   el('loginMsg').textContent=result.data?.error||result.error?.message||'No se pudieron comprobar los permisos.';
+   return false;
+  }
+  if(!['admin','central_admin'].includes(result.data?.role)){
+   await client.auth.signOut({scope:'local'});
+   el('loginMsg').textContent='Esta cuenta no tiene permisos de administrador.';
+   return false;
+  }
+  window.DEVIL_CHESS_ADMIN_ROLE=result.data.role;
+  window.DEVIL_CHESS_ADMIN_USERNAME=result.data.username;
   return true;
  }
  async function enter(){
