@@ -116,7 +116,17 @@ main{width:min(1180px,94vw);margin:38px auto 70px}.brand{letter-spacing:.18em;co
  let selectedPlayerId=null;
  async function adminAction(payload){
   const {data,error}=await client.functions.invoke('admin-users',{body:payload});
-  if(error)throw error;
+  if(error){
+   let detail='';
+   try{
+    const context=error.context;
+    if(context && typeof context.json==='function'){
+     const body=await context.json();
+     detail=body?.error||body?.message||JSON.stringify(body);
+    }
+   }catch(_){}
+   throw new Error(detail||error.message||'La solicitud al servidor ha fallado.');
+  }
   if(data?.error)throw new Error(data.error);
   return data;
  }
