@@ -172,6 +172,9 @@ button.btn.current{background:#ff2244;border-color:#ff2244}
       <p><b>1.8</b> El nombre de usuario se guarda. Rankings por pieza y por nivel (tiempo y muertes) con cronómetro por nivel que no se reinicia al morir</p>
       <p><b>1.9</b> Caballo mejorado y completado (se puede pegar a la pared y subir por ellas) y mapas acabados (los 10 niveles diseñados). Empezando a trabajar más los rankings y que se guarde tu sesión. También mejoro las instrucciones</p>
       <p><b>2.0</b> Los rankings han sido mejorados (se puede ver el orden y fecha y hora). Cada ficha y sus niveles tienen su propio ranking. Y se puede guardar sesión</p>
+      <h3 style="color:#ff667c;margin-top:1rem">25/12/26</h3>
+      <p><b>2.6</b> Añadidos los devils, tienda de fondos y skins, chat con el administrador y controles personalizables.</p>
+      <p><b>2.7</b> Ranking mundial de tiempos y muertes, devils visibles en la esquina superior derecha, controles independientes para peón y caballo y respuestas del administrador desde el dashboard.</p>
     </div>
     <button class="btn" onclick="showScreen('menu')">VOLVER</button>
   </div>
@@ -284,6 +287,7 @@ function buildWorldRanking(){wrk={piece:null,diff:null,level:null};renderWorldRa
 function wrPiece(piece){wrk={piece,diff:null,level:null};renderWorldRanking();}
 function wrDiff(diff){wrk={piece:'pawn',diff,level:null};renderWorldRanking();}
 async function renderWorldRanking(){
+ const request=++wrRequest;
  const player=document.getElementById('world-rank-player');if(!player)return;player.textContent='Jugador: '+(playerName||'Invitado');
  ['pawn','knight'].forEach(p=>document.getElementById('wr-'+p).classList.toggle('current',wrk.piece===p));
  document.getElementById('wr-diffs').style.display=wrk.piece==='pawn'?'block':'none';
@@ -292,7 +296,7 @@ async function renderWorldRanking(){
  lv.style.display=showLv?'flex':'none';lv.replaceChildren(...Array.from({length:10},(_,i)=>{const b=document.createElement('button');b.className='level-btn'+(wrk.level===i+1?' current':'');b.textContent=i+1;b.onclick=()=>{wrk.level=i+1;renderWorldRanking();};return b;}));
  const box=document.getElementById('wr-box'),open=!!(showLv&&wrk.level);box.style.display=open?'block':'none';if(!open)return;
  document.getElementById('wr-title').textContent=(wrk.piece==='pawn'?'♟ PEÓN · '+DIFF[wrk.diff].name:'♞ CABALLO')+' · NIVEL '+wrk.level;
- const req=++wrRequest,timeList=document.getElementById('wr-time'),deathList=document.getElementById('wr-deaths');
+ const req=request,timeList=document.getElementById('wr-time'),deathList=document.getElementById('wr-deaths');
  const fill=(el,rows,kind)=>{el.replaceChildren();if(!rows||!rows.length){const li=document.createElement('li');li.textContent='Sin marcas todavía';el.append(li);return;}rows.forEach((r,i)=>{const li=document.createElement('li'),dateValue=kind==='time'?r.time_at:r.deaths_at,score=kind==='time'?Number(r.best_time).toFixed(1)+' s':r.least_deaths+' muertes';li.textContent='#'+(i+1)+' · '+r.username+' — '+score+' — '+new Date(dateValue).toLocaleString('es-ES',{dateStyle:'short',timeStyle:'short'});el.append(li);});};
  if(!dcSupabase){fill(timeList,[],'time');fill(deathList,[],'deaths');document.getElementById('wr-title').textContent+=' · Conexión online necesaria';return;}
  const diff=wrk.piece==='pawn'?wrk.diff:'-';
