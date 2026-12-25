@@ -970,11 +970,21 @@ async function authSubmit() {
 async function logout() {
   if (dcPresenceTimer) clearInterval(dcPresenceTimer);
   if (dcMessageTimer) clearInterval(dcMessageTimer);
-  dcMessageIds.clear();
-  if (dcSupabase) await dcSupabase.auth.signOut();
-  dcAuthUserId = null; playerName = ''; store('dc-name', '');
-  document.getElementById('menu-player').textContent = '';
+  dcPresenceTimer=null; dcMessageTimer=null; dcMessageIds.clear();
+  dcAuthUserId=null; playerName='';
+  store('dc-name','');
+  document.getElementById('menu-player').textContent='';
+  document.getElementById('name-input').value='';
+  document.getElementById('pass-input').value='';
+  document.getElementById('auth-error').textContent='';
   showScreen('name');
+  if (dcSupabase) {
+    try { await dcSupabase.auth.signOut({scope:'local'}); }
+    catch(e) { console.warn('La sesión se cerró localmente; el servidor no respondió.',e); }
+  }
+  try {
+    localStorage.removeItem('sb-keumwwerciytwzybrhnh-auth-token');
+  } catch(e) {}
 }
 let runs = [];
 try { runs = JSON.parse(localStorage.getItem('dc-runs')) || []; } catch (e) {}
@@ -1409,6 +1419,13 @@ async function bootSession() {
       const {data:{session}} = await dcSupabase.auth.getSession();
       if (session?.user) {
         const name = session.user.user_metadata?.username || session.user.email.split('@')[0];
+        const {data: bootProfile}=await dcSupabase.from('profiles').select('role,username').eq('id',session.user.id).maybeSingle();
+        if(bootProfile?.role==='central_admin' || bootProfile?.username==='PMS'){
+          await dcSupabase.auth.signOut({scope:'local'});
+          dcAuthUserId=null;playerName='';store('dc-name','');
+          showScreen('name');
+          return;
+        }
         await loadCloudUser(session.user,name,false);
         document.getElementById('menu-player').textContent = 'Jugador: ' + playerName;
         showScreen('menu');
