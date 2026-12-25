@@ -181,6 +181,7 @@ button.btn.current{background:#ff2244;border-color:#ff2244}
       <p><b>2.6</b> Añadidos los devils, tienda de fondos y skins, chat con el administrador y controles personalizables.</p>
       <p><b>2.7</b> Ranking mundial de tiempos y muertes, devils visibles en la esquina superior derecha, controles independientes para peón y caballo y respuestas del administrador desde el dashboard.</p>
       <p><b>2.8</b> Gestión central de devils y cosméticos, precios editables desde el dashboard y nuevas skins negra, plateada y de cristal para peón y caballo.</p>
+      <p><b>2.9</b> Dashboard optimizado, ranking mundial administrable con acceso a las fichas de jugadores, cosméticos equipados visibles y nombres de administradores en mensajes.</p>
     </div>
     <button class="btn" onclick="showScreen('menu')">VOLVER</button>
   </div>
