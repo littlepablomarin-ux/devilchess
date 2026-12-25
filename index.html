@@ -82,6 +82,8 @@ tr.rowbtn:hover td { background:#17171d; }
 @media (max-width:640px) { .btn { min-width:190px; padding:.65rem 1rem; } .hud { font-size:.72rem; } .progress { width:110px; } .panel { padding:12px; } }
 
 </style>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script src="supabase-config.js"></script>
 </head>
 <body>
 <canvas id="c"></canvas>
@@ -97,7 +99,8 @@ tr.rowbtn:hover td { background:#17171d; }
     <div id="auth-form" style="display:none">
       <p class="lead" id="auth-title">Entra con tu cuenta</p>
       <input id="auth-name" type="text" maxlength="16" autocomplete="username" placeholder="Nombre de usuario">
-      <input id="auth-pass" type="password" maxlength="32" autocomplete="current-password" placeholder="Contraseña">
+      <input id="auth-pass" type="password" maxlength="72" autocomplete="current-password" placeholder="Contraseña">
+      <input id="auth-admin-code" type="password" maxlength="100" autocomplete="off" placeholder="Código de administrador (opcional)">
       <p class="err" id="auth-err"></p>
       <button class="btn" id="auth-submit" onclick="authSubmit()">ENTRAR</button>
       <button class="btn ghost small" onclick="authBack()">ATRÁS</button>
@@ -402,6 +405,12 @@ function addAttempt(piece, diff, level, time, deaths) {
   });
   if (u.attempts.length > 1200) u.attempts = u.attempts.slice(-1200);
   saveUsers();
+  if (dcSupabase && u.id) {
+    dcSupabase.from('attempts').insert({
+      user_id: u.id, piece, diff: piece === 'peon' ? diff : '-',
+      level, time_seconds: Math.round(time * 10) / 10, deaths
+    }).then(({ error }) => { if (error) console.error('No se pudo sincronizar el intento:', error); });
+  }
 }
 function attemptsFor(piece, diff, level) {
   const u = currentUser();
@@ -496,39 +505,92 @@ function authFail(msg) {
   document.getElementById('auth-err').textContent = msg;
   playTone(150, 0.12, 'sawtooth', 0.1);
 }
-function authSubmit() {
+function cloudEmail(name) {
+  const bytes = new TextEncoder().encode(name.toLowerCase());
+  const local = Array.from(bytes, b => b.toString(16).padStart(2, '0')).join('');
+  return 'u-' + local + '@players.devilchess.app';
+}
+async function loadCloudUser(authUser, displayName, migrateLocal) {
+  const key = displayName.toLowerCase();
+  const legacy = users[key];
+  const { data: profile, error: profileError } = await dcSupabase
+    .from('profiles').select('*').eq('id', authUser.id).single();
+  if (profileError) throw profileError;
+  const { data: cloudAttempts, error: attemptsError } = await dcSupabase
+    .from('attempts').select('*').eq('user_id', authUser.id).order('created_at');
+  if (attemptsError) throw attemptsError;
+  let attempts = (cloudAttempts || []).map(a => ({
+    piece: a.piece, diff: a.diff, level: a.level,
+    time: Number(a.time_seconds), deaths: a.deaths, ts: new Date(a.created_at).getTime()
+  }));
+  if (migrateLocal && legacy && Array.isArray(legacy.attempts) && legacy.attempts.length) {
+    const rows = legacy.attempts.map(a => ({
+      user_id: authUser.id, piece: a.piece, diff: a.piece === 'peon' ? a.diff : '-',
+      level: a.level, time_seconds: a.time, deaths: a.deaths,
+      created_at: new Date(a.ts || Date.now()).toISOString()
+    }));
+    const { error } = await dcSupabase.from('attempts').insert(rows);
+    if (!error) attempts = attempts.concat(legacy.attempts);
+  }
+  users[key] = { name: profile.username, attempts, id: authUser.id, created: new Date(profile.created_at).getTime() };
+  sessionKey = key;
+  saveUsers();
+  store('dc-session', key);
+  store('dc-lastname', profile.username);
+  await dcSupabase.from('profiles').update({
+    last_seen: new Date().toISOString(), updated_at: new Date().toISOString()
+  }).eq('id', authUser.id);
+  return profile;
+}
+async function authSubmit() {
+  if (!dcSupabase) return authFail('No se pudo conectar con el servidor. Recarga el juego.');
   const raw = document.getElementById('auth-name').value;
   const pass = document.getElementById('auth-pass').value;
+  const adminCode = document.getElementById('auth-admin-code').value.trim();
   const name = normName(raw);
-  if (name.length < 2) return authFail('Escribe un nombre de al menos 2 letras.');
-  if (pass.length < 4) return authFail('La contraseña necesita 4 caracteres como mínimo.');
-  const key = name.toLowerCase();
-  const u = users[key];
-  if (authMode === 'new') {
-    if (u) return authFail('Ese nombre ya existe. Elige SÍ, YA TENGO CUENTA.');
-    users[key] = { name, pass: hashPass(pass), attempts: [], created: Date.now() };
-    saveUsers();
-  } else {
-    if (!u) return authFail('Ese usuario no existe en este dispositivo. Pulsa NO, SOY NUEVO para crearlo.');
-    if (!u.pass) {
-      u.pass = hashPass(pass);
-      saveUsers();
-    } else if (u.pass !== hashPass(pass)) {
-      return authFail('Contraseña incorrecta.');
+  if (name.length < 2 || name.length > 16) return authFail('El nombre debe tener entre 2 y 16 caracteres.');
+  if (pass.length < 8) return authFail('La contraseña necesita al menos 8 caracteres.');
+  const key = name.toLowerCase(), email = cloudEmail(name);
+  const legacy = users[key];
+  const submit = document.getElementById('auth-submit');
+  submit.disabled = true;
+  try {
+    let authData, authError;
+    if (authMode === 'new') {
+      ({ data: authData, error: authError } = await dcSupabase.auth.signUp({
+        email, password: pass, options: { data: { username: name } }
+      }));
+      if (authError) throw authError;
+      if (!authData.session) {
+        throw new Error('Supabase está esperando confirmación de correo. El administrador debe desactivar “Confirm email” antes de registrar jugadores.');
+      }
+    } else {
+      ({ data: authData, error: authError } = await dcSupabase.auth.signInWithPassword({ email, password: pass }));
+      if (authError) throw authError;
     }
+    const profile = await loadCloudUser(authData.user, name, authMode === 'new');
+    if (adminCode) {
+      const { data: redeemed, error } = await dcSupabase.rpc('redeem_admin_code', { p_code: adminCode });
+      if (error) throw error;
+      if (!redeemed) throw new Error('Código de administrador incorrecto o ya utilizado. Tu cuenta se ha creado como jugador.');
+      profile.role = 'admin';
+    }
+    initAudio();
+    document.getElementById('auth-ask').style.display = 'block';
+    document.getElementById('auth-form').style.display = 'none';
+    document.getElementById('auth-pass').value = '';
+    document.getElementById('auth-admin-code').value = '';
+    updateMenuUser();
+    showScreen('menu');
+    playTone(520, 0.09); setTimeout(() => playTone(700, 0.1), 80);
+  } catch (e) {
+    authFail(e.message || 'No se pudo iniciar sesión.');
+  } finally {
+    submit.disabled = false;
   }
-  sessionKey = key;
-  store('dc-session', key);
-  store('dc-lastname', name);
-  initAudio();
-  document.getElementById('auth-ask').style.display = 'block';
-  document.getElementById('auth-form').style.display = 'none';
-  document.getElementById('auth-pass').value = '';
-  updateMenuUser();
-  showScreen('menu');
-  playTone(520, 0.09); setTimeout(() => playTone(700, 0.1), 80);
 }
-function logout() {
+async function logout() {
+  if (dcSupabase) await dcSupabase.auth.signOut();
   sessionKey = null;
   store('dc-session', '');
   authBack();
@@ -542,13 +604,17 @@ document.getElementById('auth-name').addEventListener('keydown', e => { if (e.ke
 document.getElementById('auth-pass').addEventListener('keydown', e => { if (e.key === 'Enter') authSubmit(); });
 
 /* Sesión guardada: entra directo */
-function bootSession() {
-  if (sessionKey && users[sessionKey]) {
-    updateMenuUser();
-    showScreen('menu');
+async function bootSession() {
+  if (!dcSupabase) { showScreen('auth'); return; }
+  const { data: { session } } = await dcSupabase.auth.getSession();
+  if (session?.user) {
+    const username = session.user.user_metadata?.username || session.user.email.split('@')[0];
+    try {
+      await loadCloudUser(session.user, username, false);
+      updateMenuUser(); showScreen('menu');
+    } catch (e) { console.error(e); showScreen('auth'); }
   } else {
-    sessionKey = null;
-    showScreen('auth');
+    sessionKey = null; store('dc-session', ''); showScreen('auth');
   }
 }
 
@@ -713,11 +779,25 @@ function persistVolume(v) { settings.volume = +v; saveSettings(); }
 function persistMute(m) { settings.muted = m; saveSettings(); }
 
 /* ---------- PROGRESO ---------- */
-function renderProgress() {
-  document.getElementById('prog-body').innerHTML = PROGRESS.map(block =>
+async function renderProgress() {
+  const body = document.getElementById('prog-body');
+  body.innerHTML = '<p class="sub">Cargando progreso…</p>';
+  const { data, error } = await dcSupabase.from('progress_entries')
+    .select('id,version,entry_date,content').order('sort_order').order('entry_date');
+  if (!error && data && data.length) {
+    body.innerHTML = data.map(row =>
+      `<h3 style="text-align:left;color:#fff">${new Date(row.entry_date + 'T12:00:00').toLocaleDateString('es-ES')}</h3>` +
+      `<p style="margin:6px 0;color:#d6d6de"><span class="badge">${escapeHTML(row.version)}</span> ${escapeHTML(row.content)}</p>`
+    ).join('');
+    return;
+  }
+  body.innerHTML = PROGRESS.map(block =>
     `<h3 style="text-align:left;color:#fff">${block.date}</h3>` +
     block.items.map(([v, txt]) => `<p style="margin:6px 0;color:#d6d6de"><span class="badge">${v}</span> ${txt}</p>`).join('')
   ).join('');
+}
+function escapeHTML(value) {
+  return String(value ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 }
 
 /* ================= FLUJO DE JUEGO ================= */
@@ -768,6 +848,7 @@ function chooseDiff(diff) {
 
 function startLevel(piece, level, diff, showIntro) {
   Game.piece = piece; Game.level = level; Game.diff = diff;
+  syncCurrentLevel(piece, level, diff);
   Game.elapsed = 0; Game.deaths = 0;
   Game.maxLives = piece === 'peon' ? DIFFS[diff].lives : 0;
   Game.extraLives = Game.maxLives;
@@ -1970,6 +2051,18 @@ function loop(now) {
     ctx.fillRect(0, 0, W, H);
   }
   requestAnimationFrame(loop);
+}
+const dcConfig = window.DEVIL_CHESS_SUPABASE || {};
+const dcSupabase = window.supabase && dcConfig.url && dcConfig.anonKey
+  ? window.supabase.createClient(dcConfig.url, dcConfig.anonKey) : null;
+async function syncCurrentLevel(piece, level, diff) {
+  const u = currentUser();
+  if (!dcSupabase || !u?.id) return;
+  await dcSupabase.from('profiles').update({
+    current_piece: piece, current_level: level,
+    current_diff: piece === 'peon' ? diff : '-', last_seen: new Date().toISOString(),
+    updated_at: new Date().toISOString()
+  }).eq('id', u.id);
 }
 bootSession();
 buildTouch();
