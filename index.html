@@ -138,9 +138,13 @@ button.btn.current{background:#ff2244;border-color:#ff2244}
     <h1><span class="admin-secret" role="button" tabindex="0" aria-label="Acceso de administrador" onclick="openAdminLogin()">D</span>EVIL CHESS</h1>
     <p id="menu-player" style="color:#888;margin-bottom:1rem"></p>
     <button class="btn" onclick="playPawn(1, true)">JUGAR</button>
-    <button class="btn" onclick="showScreen('ranking')">TUS PARTIDAS</button><button class="btn" onclick="showScreen('world-ranking')">RANKING MUNDIAL</button>
-    <button class="btn" onclick="showScreen('select')">SELECCIONAR NIVEL</button>
-    <button class="btn" onclick="showScreen('controls')">CONTROLES</button><button class="btn" onclick="showScreen('shop')">TIENDA</button><button class="btn" onclick="showScreen('messages')">HABLAR CON ADMIN</button><button class="btn" onclick="showScreen('progress')">PROGRESO</button><button class="btn" onclick="showScreen('settings')">AJUSTES</button>
+    <button class="btn" onclick="showScreen('ranking')">TUS PARTIDAS</button>
+    <button class="btn" onclick="showScreen('world-ranking')">RANKING MUNDIAL</button>
+    <button class="btn" onclick="showScreen('shop')">TIENDA</button>
+    <button class="btn" onclick="showScreen('messages')">HABLAR CON EL ADMIN</button>
+    <button class="btn" onclick="showScreen('controls')">CONTROLES</button>
+    <button class="btn" onclick="showScreen('settings')">AJUSTES</button>
+    <button class="btn" onclick="showScreen('progress')">PROGRESO</button>
   </div>
   <div id="progress" class="screen">
     <h2>PROGRESO</h2>
@@ -172,12 +176,6 @@ button.btn.current{background:#ff2244;border-color:#ff2244}
     </div>
     <button class="btn" onclick="showScreen('menu')">VOLVER</button>
   </div>
-  <div id="select" class="screen">
-    <h2 style="margin-bottom:1rem">SELECCIONAR NIVEL</h2>
-    <h3 style="letter-spacing:0.2em">PEÓN</h3>
-    <div id="worlds"></div>
-    <button class="btn" onclick="showScreen('menu')">VOLVER</button>
-  </div>
   <div id="controls" class="screen">
     <h2>CONTROLES</h2>
     <div style="margin-top:1rem; text-align:center"><button class="btn small" onclick="showPiece(0)">Peón</button><button class="btn small" onclick="showPiece(1)">Caballo</button><button class="btn small" onclick="showPiece(2)">Alfil</button><button class="btn small" onclick="showPiece(3)">Torre</button><button class="btn small" onclick="showPiece(4)">Reina</button><button class="btn small" onclick="showPiece(5)">Rey</button></div>
@@ -205,7 +203,7 @@ button.btn.current{background:#ff2244;border-color:#ff2244}
     </div>
     <button class="btn" onclick="showScreen('menu')">VOLVER</button>
   </div>
-  <div id="settings" class="screen"><h2>AJUSTES</h2><div class="settings-row"><span>Sonido</span><input type="range" id="vol" min="0" max="100" value="70" oninput="setVolume(this.value)"></div><div class="settings-row"><label><input type="checkbox" id="mute" onchange="toggleMute(this.checked)"> Silenciar</label></div><h3 style="margin:1rem 0 .4rem">PERSONALIZAR CONTROLES</h3><p style="color:#aaa;text-align:center;max-width:480px">Configura los controles de cada ficha por separado. Pulsa una acción y después la tecla que quieras asignar. A–P siguen seleccionando peones.</p><div class="bind-tabs"><button id="bind-pawn" class="btn small current" onclick="setControlPiece('pawn')">♟ PEÓN</button><button id="bind-knight" class="btn small" onclick="setControlPiece('knight')">♞ CABALLO</button></div><div id="keybind-list"></div><button class="btn small" onclick="resetControlBinds()">RESTABLECER ESTA FICHA</button><button class="btn" onclick="showScreen('menu')">VOLVER</button></div>
+  <div id="settings" class="screen"><h2>AJUSTES</h2><div class="settings-row"><span>Sonido</span><input type="range" id="vol" min="0" max="100" value="70" oninput="setVolume(this.value)"></div><div class="settings-row"><label><input type="checkbox" id="mute" onchange="toggleMute(this.checked)"> Silenciar</label></div><h3 style="margin:1rem 0 .4rem">PERSONALIZAR CONTROLES</h3><p style="color:#aaa;text-align:center;max-width:480px">Configura los controles de cada ficha por separado. Pulsa una acción y después la tecla que quieras asignar. A–P siguen seleccionando peones.</p><div class="bind-tabs"><button id="bind-pawn" class="btn small current" onclick="setControlPiece('pawn')">♟ PEÓN</button><button id="bind-knight" class="btn small" onclick="setControlPiece('knight')">♞ CABALLO</button></div><div id="keybind-list"></div><button class="btn small" onclick="resetControlBinds()">RESTABLECER ESTA FICHA</button><button class="btn" onclick="logout()">CERRAR SESIÓN</button><button class="btn" onclick="showScreen('menu')">VOLVER</button></div>
 <div id="shop" class="screen"><h2>TIENDA DE COSMÉTICOS</h2><p style="color:#aaa;text-align:center">Compra fondos y skins con los devils que consigues superando niveles.</p><div id="shop-content" class="cosmetic-grid"></div><button class="btn" onclick="showScreen('menu')">VOLVER</button></div>
 <div id="messages" class="screen"><h2>HABLAR CON EL ADMINISTRADOR</h2><p style="color:#aaa;text-align:center;max-width:500px">Escribe aquí tus dudas o mensajes. Las respuestas del administrador aparecerán en esta conversación.</p><div id="chat-log" class="chat-log"></div><textarea id="chat-input" rows="3" maxlength="2000" placeholder="Escribe un mensaje..." style="width:min(620px,92vw);margin:10px 0;background:#16161a;color:white;border:1px solid #555;padding:10px"></textarea><button class="btn" onclick="sendChatMessage()">ENVIAR MENSAJE</button><button class="btn small" onclick="showScreen('menu')">VOLVER</button></div>
   <div id="hud" class="hud" style="display:none">
@@ -391,12 +389,11 @@ function showScreen(id) {
   document.getElementById('hud').style.display = (id === 'menu' || id === 'select' || id === 'controls' || id === 'progress' || id === 'settings' || id === 'intro' || id === 'name' || id === 'authform' || id === 'difficulty' || id === 'ranking') ? 'none' : 'flex';
   state = id;
   if (document.activeElement) document.activeElement.blur();
-  if (id === 'select') buildSelect();
   if (id === 'progress') loadCloudProgress();
 }
 
 function startGame(lvl, showIntro = false, m = 'pawn') {
-  if(!allowedLevel(m,lvl)){showScreen('select');return;}
+  if(!allowedLevel(m,lvl)){alert('Todavía no has desbloqueado ese nivel.');showScreen('menu');return;}
   mode = m; introFade = false;
   run = (m === 'pawn' && lvl === 1) ? {deaths:0, frames:0} : null;
   initAudio();
@@ -420,7 +417,7 @@ function beginIntroLevel() {
   beginLevelNow();
 }
 function beginLevelNow() {
-  if(!allowedLevel(mode,currentLevel)){showScreen('select');return;}
+  if(!allowedLevel(mode,currentLevel)){alert('Todavía no has desbloqueado ese nivel.');showScreen('menu');return;}
   levelSnapshot = {ids:[...survivingPawnIds], revived:firstDeathRevived, deaths};
   loadLevel(currentLevel);
   document.querySelectorAll('.screen').forEach(s => s.classList.remove('active'));
@@ -774,38 +771,6 @@ function showPiece(i) {
   document.querySelectorAll('.piece').forEach((d, k) => d.hidden = k !== i);
 }
 
-function buildSelect() {
-  const cont = document.getElementById('worlds');
-  cont.innerHTML = '';
-  const dr = document.createElement('div'); dr.style.cssText = 'text-align:center;margin:.4rem';
-  for (const d of ['easy', 'normal', 'hard']) {
-    const b = document.createElement('button'); b.className = 'btn small' + (difficulty === d ? ' current' : '');
-    b.textContent = DIFF[d].name; b.onclick = () => { difficulty = d; store('dc-diff', d); buildSelect(); };
-    dr.appendChild(b);
-  }
-  cont.appendChild(dr);
-  const g = document.createElement('div'); g.className = 'grid';
-  for (let i = 1; i <= 10; i++) {
-    const btn = document.createElement('button');
-    btn.className = 'level-btn'+(allowedLevel('pawn',i)?'':' locked');
-    btn.textContent = i;
-    btn.disabled = !allowedLevel('pawn',i);
-    btn.onclick = () => playPawn(i, false);
-    g.appendChild(btn);
-  }
-  cont.appendChild(g);
-  const h3 = document.createElement('h3'); h3.style.cssText = 'letter-spacing:0.2em;margin-top:1rem;text-align:center'; h3.textContent = 'CABALLO';
-  cont.appendChild(h3);
-  const g2 = document.createElement('div'); g2.className = 'grid';
-  for (let i = 1; i <= 10; i++) {
-    const btn = document.createElement('button');
-    btn.className = 'level-btn'+(allowedLevel('knight',i)?'':' locked'); btn.textContent = i;
-    btn.disabled = !allowedLevel('knight',i);
-    btn.onclick = () => startGame(i, i === 1, 'knight');
-    g2.appendChild(btn);
-  }
-  cont.appendChild(g2);
-}
 let run = null, playerName = '', scores = {};
 try { playerName = localStorage.getItem('dc-name') || ''; scores = JSON.parse(localStorage.getItem('dc-scores')) || {}; } catch (e) {}
 function store(k, v) { try { localStorage.setItem(k, v); } catch (e) {} }
@@ -1168,7 +1133,6 @@ function updateTouch() {
 
 const origShow = showScreen;
 showScreen = function(id) {
-  if (id === 'select') buildSelect();
   if (id === 'ranking') buildRanking();
   if (id === 'controls') showPiece(0);
   if (id === 'settings') renderControlSettings();
