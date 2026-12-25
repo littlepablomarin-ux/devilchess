@@ -1,4 +1,4 @@
-# DEVIL CHESS — Código completo actualizado (v2.1 · rangos y progreso protegido)
+# DEVIL CHESS — Código completo actualizado (v2.6 · devils, tienda, chat y controles)
 
 - **Cuentas administrativas:** ADMIN CENTRAL puede crear cuentas desde el dashboard con usuario, contraseña inicial y selección entre ADMIN y ADMIN CENTRAL.
 - **ADMIN:** dashboard de solo consulta, sin fichas personales ni acciones de gestión.
