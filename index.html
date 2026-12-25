@@ -284,6 +284,10 @@ let state = 'menu';
 let mode = 'pawn';
 let currentLevel = 1;
 let unlocked = 1;
+let unlockedKnight = 1;
+let dcRole = 'player';
+function canSkipLevels(){return ['admin','central_admin','privileged'].includes(dcRole);}
+function allowedLevel(piece,lvl){return canSkipLevels() || lvl <= (piece==='knight'?unlockedKnight:unlocked);}
 let deaths = 0;
 let levelStart = 0;
 let lvlStat = null;
@@ -336,6 +340,7 @@ function showScreen(id) {
 }
 
 function startGame(lvl, showIntro = false, m = 'pawn') {
+  if(!allowedLevel(m,lvl)){showScreen('select');return;}
   mode = m; introFade = false;
   run = (m === 'pawn' && lvl === 1) ? {deaths:0, frames:0} : null;
   initAudio();
@@ -387,6 +392,7 @@ function loadLevel(n) {
 }
 
 function nextLevel() {
+  if (state === 'pause' && !canSkipLevels()) return;
   if (state === 'pause') run = null; // saltar nivel no puntúa
   if (currentLevel < 10) {
     currentLevel++;
@@ -585,6 +591,8 @@ function die() {
 
 function completeLevel() {
   recordLevel();
+  if(mode==='pawn') unlocked=Math.max(unlocked,Math.min(10,currentLevel+1)); else unlockedKnight=Math.max(unlockedKnight,Math.min(10,currentLevel+1));
+  syncCurrentLevel();
   if (mode === 'pawn') survivingPawnIds = survivingPawnIds.filter(id => !(pawns.find(p => p.id === id) || {}).stuck);
   if (mode === 'pawn' && currentLevel === 10) { run = null; startCutscene(); return; }
   playTone(520, 0.1); setTimeout(() => playTone(660, 0.12), 90);
@@ -719,8 +727,9 @@ function buildSelect() {
   const g = document.createElement('div'); g.className = 'grid';
   for (let i = 1; i <= 10; i++) {
     const btn = document.createElement('button');
-    btn.className = 'level-btn';
+    btn.className = 'level-btn'+(allowedLevel('pawn',i)?'':' locked');
     btn.textContent = i;
+    btn.disabled = !allowedLevel('pawn',i);
     btn.onclick = () => playPawn(i, false);
     g.appendChild(btn);
   }
@@ -730,7 +739,8 @@ function buildSelect() {
   const g2 = document.createElement('div'); g2.className = 'grid';
   for (let i = 1; i <= 10; i++) {
     const btn = document.createElement('button');
-    btn.className = 'level-btn'; btn.textContent = i;
+    btn.className = 'level-btn'+(allowedLevel('knight',i)?'':' locked'); btn.textContent = i;
+    btn.disabled = !allowedLevel('knight',i);
     btn.onclick = () => startGame(i, i === 1, 'knight');
     g2.appendChild(btn);
   }
@@ -833,10 +843,13 @@ function startPlayerServices(){
 
 async function loadCloudUser(authUser, displayName, migrateLocal) {
   const { data: profile, error: profileError } = await dcSupabase
-    .from('profiles').select('id,username,is_banned').eq('id', authUser.id).single();
+    .from('profiles').select('id,username,is_banned,role,unlocked_pawn_level,unlocked_knight_level').eq('id', authUser.id).single();
   if (profileError) throw profileError;
   if (profile.is_banned) { const blocked = new Error('Esta cuenta está bloqueada por un administrador.'); blocked.code='ACCOUNT_BLOCKED'; throw blocked; }
   dcAuthUserId = authUser.id;
+  dcRole = profile.role || 'player';
+  unlocked = Math.max(1,Math.min(10,Number(profile.unlocked_pawn_level)||1));
+  unlockedKnight = Math.max(1,Math.min(10,Number(profile.unlocked_knight_level)||1));
   playerName = profile.username || displayName;
   store('dc-name', playerName);
   const key = playerName.toLowerCase();
@@ -878,6 +891,8 @@ async function syncCurrentLevel() {
     current_piece: mode === 'pawn' ? 'peon' : 'caballo',
     current_level: currentLevel,
     current_diff: mode === 'pawn' ? difficulty : '-',
+    unlocked_pawn_level: unlocked,
+    unlocked_knight_level: unlockedKnight,
     last_seen: new Date().toISOString(),
     updated_at: new Date().toISOString()
   }).eq('id', dcAuthUserId);
@@ -1404,12 +1419,7 @@ async function bootSession() {
       if (session?.user) {
         const name = session.user.user_metadata?.username || session.user.email.split('@')[0];
         const {data: bootProfile}=await dcSupabase.from('profiles').select('role,username').eq('id',session.user.id).maybeSingle();
-        if(bootProfile?.role==='central_admin' || bootProfile?.username==='PMS'){
-          await dcSupabase.auth.signOut({scope:'local'});
-          dcAuthUserId=null;playerName='';store('dc-name','');
-          showScreen('name');
-          return;
-        }
+        dcRole=bootProfile?.role||'player';
         await loadCloudUser(session.user,name,false);
         document.getElementById('menu-player').textContent = 'Jugador: ' + playerName;
         showScreen('menu');
