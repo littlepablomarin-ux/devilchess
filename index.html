@@ -336,6 +336,7 @@ function showScreen(id) {
   document.getElementById('hud').style.display = (id === 'menu' || id === 'select' || id === 'controls' || id === 'progress' || id === 'settings' || id === 'intro' || id === 'name' || id === 'authform' || id === 'difficulty' || id === 'ranking') ? 'none' : 'flex';
   state = id;
   if (document.activeElement) document.activeElement.blur();
+  if (id === 'select') buildSelect();
   if (id === 'progress') loadCloudProgress();
 }
 
