@@ -851,6 +851,7 @@ async function pollPlayerMessages(){
     dcMessageIds.add(item.id);dcToast(item.message);
     await dcSupabase.from('player_messages').update({read_at:new Date().toISOString()}).eq('id',item.id);
   }
+  if(document.getElementById('messages')?.classList.contains('active'))loadChat();
 }
 function startPlayerServices(){
   if(!dcSupabase||!dcAuthUserId)return;
