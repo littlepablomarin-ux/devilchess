@@ -1,32 +1,24 @@
-# DEVIL CHESS — conectar Supabase
+# DEVIL CHESS — Supabase
 
-El juego actual guarda usuarios y partidas en el almacenamiento local del navegador. La dashboard global necesita que el juego y la página admin usen el mismo proyecto Supabase. Los archivos de esta carpeta preparan la base de datos y la interfaz, pero no se deben considerar activados hasta completar estos pasos.
+Proyecto conectado: `devilchess1234` (Frankfurt, Europa).
 
-## 1. Crear y conectar el proyecto
-1. Crea un proyecto en https://supabase.com/.
-2. En **Project Settings → API** copia la Project URL y la publishable/anon key.
-3. Edita `supabase-config.js` y sustituye los dos textos `PEGA_AQUI...`.
-4. No copies nunca la `service_role` key al navegador ni a GitHub.
+## Archivos
+- `supabase-config.js`: URL y clave publicable del proyecto (segura para el navegador con RLS).
+- `supabase/schema.sql`: tablas, políticas RLS, perfiles y código de invitación de administrador.
+- `index.html`: registro e inicio de sesión en Supabase, guardado de intentos y nivel actual.
+- `admin.html`: dashboard privada y editor de entradas de progreso.
 
-## 2. Crear tablas y permisos
-1. Abre **SQL Editor** en Supabase.
-2. Pega y ejecuta todo el contenido de `supabase/schema.sql`.
+## Configuración necesaria en Supabase
+En **Authentication → Providers → Email**, desactiva **Confirm email** para que el registro con alias interno funcione sin pedir un correo real. El juego convierte cada nombre (2–16 caracteres ASCII: letras, números, guion o guion bajo) en un alias interno; los jugadores solo ven usuario y contraseña. Usa contraseñas de al menos 8 caracteres.
 
-## 3. Crear la cuenta de administrador
-1. En **Authentication → Users**, crea tu usuario con el correo y una contraseña que solo tú conozcas.
-2. Copia el UUID de ese usuario.
-3. Ejecuta en SQL Editor, sustituyendo el UUID:
+## Código de administrador
+El código de un solo uso se valida mediante `redeem_admin_code`. Solo se almacena su hash SHA-256 en una tabla con RLS y sin acceso directo desde el navegador. La función consume el código y asigna el rol admin a la cuenta autenticada. Nunca compartas el código en el repositorio ni en capturas públicas.
 
-```sql
-update public.profiles
-set role = 'admin'
-where id = 'PEGA-AQUI-EL-UUID';
-```
+## Dashboard
+Abre `https://littlepablomarin-ux.github.io/devilchess/admin.html`. Inicia sesión con el mismo usuario y contraseña que usaste en el juego. La dashboard consulta perfiles, fechas de alta, última actividad, pieza/nivel actual, intentos, tiempos y muertes. El editor permite crear, modificar y borrar entradas de progreso.
 
-4. Comprueba que la consulta actualizó exactamente una fila.
+## Privacidad y seguridad
+Solo se guardan datos necesarios para el juego. No se registra GPS ni ubicación física. RLS limita la lectura de jugadores e intentos a cada usuario y a administradores. La clave `service_role` nunca debe incluirse en HTML, JavaScript público o GitHub.
 
-## 4. Importante: sincronización del juego
-La página admin puede autenticarse y leer perfiles, intentos y progreso cuando el proyecto esté conectado. El juego todavía usa su sistema local antiguo; hay que migrar el registro/inicio de sesión y el guardado de partidas a Supabase antes de que aparezcan usuarios reales y estadísticas globales. No borres los datos locales hasta terminar esa migración.
-
-## Privacidad
-La dashboard solo debe mostrar datos de juego: nombre de usuario, fecha de alta, última actividad, pieza/nivel actual, tiempos y muertes. No se recopila GPS ni ubicación física. Las políticas RLS restringen la lectura global a administradores.
+## Cuentas antiguas
+Las cuentas creadas antes de esta conexión se guardaban solo en el navegador. Crea una cuenta nueva en el sistema conectado; si hay datos locales con el mismo nombre en ese navegador, el juego intenta importar sus intentos al crear la cuenta.
