@@ -857,7 +857,17 @@ async function authSubmit() {
       document.getElementById('pass-input').value = '';
       showScreen('menu');
     } catch (e) {
-      err(e.message || 'No se pudo iniciar sesión.');
+      const localKey = n.toLowerCase(), localAccount = accounts[localKey];
+      if (authMode === 'login' && localAccount?.hash && localAccount.hash === hashPass(p)) {
+        dcAuthUserId = null;
+        playerName = localAccount.name;
+        store('dc-name', playerName);
+        document.getElementById('menu-player').textContent = 'Jugador: ' + playerName + ' · solo este dispositivo';
+        document.getElementById('pass-input').value = '';
+        showScreen('menu');
+      } else {
+        err(e.message || 'No se pudo iniciar sesión.');
+      }
     } finally { if (submit) submit.disabled = false; }
     return;
   }
