@@ -1003,13 +1003,25 @@ const Pawn = {
     playTone(420, 0.05, 'square', 0.06);
     updateHUD();
   },
-  top(p) {
+  supportOf(p) {
+    let cur = p;
+    for (let g = 0; g < 20; g++) {
+      const r = this.pawns.find(o => o !== cur &&
+        o.x < cur.x + cur.w && o.x + o.w > cur.x &&
+        Math.abs(cur.y + cur.h - o.y) < 3);
+      if (!r) break;
+      cur = r;
+    }
+    return [...this.level.platforms, ...this.level.movers].find(pl =>
+      cur.x < pl.x + pl.w && cur.x + cur.w > pl.x &&
+      Math.abs(cur.y + cur.h - pl.y) < 3) || null;
+  },
+  stackTop(p) {
     let top = null;
+    const support = this.supportOf(p);
     for (const q of this.pawns) {
-      if (q === p) continue;
-      if (Math.abs(q.x - p.x) > 26) continue;
-      const dy = p.y - q.y;
-      if (dy < 2 || dy > 120) continue;
+      if (q === p || Math.abs(q.x - p.x) > 24 || this.supportOf(q) !== support) continue;
+      if (q.y > p.y + 12 || q.y < p.y - 72) continue;
       if (!top || q.y < top.y) top = q;
     }
     return top;
@@ -1047,56 +1059,66 @@ const Pawn = {
       m.x += m.vx;
       if (Math.abs(m.x - m.origin) > m.range) m.vx *= -1;
     }
+
+    // El peón elegido lidera; el resto sigue en fila y puede servir de escalón.
     const lead = this.pawns[0];
     if (just['Space'] && lead.onGround) {
-      const q = this.top(lead);
+      const q = this.stackTop(lead);
       if (q && q.y <= lead.y + 4) this.climb(lead, q);
     }
-    lead.vx = dir * 3.6;
+    lead.vx += (dir * 3.6 - lead.vx) * 0.3;
+    if (!dir && Math.abs(lead.vx) < 0.05) lead.vx = 0;
     this.step(lead);
+
     let ahead = lead;
-    const others = this.pawns.filter(p => p !== lead).sort((a, b) => (b.x - a.x) * (dir || 1));
+    const others = this.pawns.filter(p => p !== lead)
+      .sort((a, b) => (b.x - a.x) * (dir || 1));
     for (const p of others) {
-      if (p.onGround) {
-        const target = dir ? Math.max(0, Math.min(3.6, (ahead.x - p.x) * dir - PAWN_GAP)) : 0;
-        p.vx = lerp(p.vx, dir * target, 0.35);
-      }
+      const target = Math.max(0, Math.min(4.4, (ahead.x - p.x - PAWN_GAP) * 0.35));
+      p.vx += (target - p.vx) * (target > p.vx ? 0.35 : 0.8);
       const wall = this.step(p);
       if (wall && p.onGround) {
-        const q = this.top(p);
+        const q = this.stackTop(p);
         if (q && q.y <= wall.y + 1) this.climb(p, q);
+        else if (lead.x > wall.x + wall.w &&
+          !this.pawns.some(o => o !== p && o.x < p.x - 3)) p.stuck = true;
       }
       if ((lead.x - p.x) * (dir || 1) >= 0) ahead = p;
     }
-    /* Muertes: pinchos y caídas */
+
     const dead = [];
     for (const p of this.pawns) {
       const i = this.level.hazards.findIndex(h => rectOverlap(p, h));
       let killed = false;
       if (i >= 0) { this.level.hazards.splice(i, 1); killed = true; }
-      else if (p.y > H + 40) killed = true;
+      else if (p.y > H + 50) killed = true;
       if (!killed) continue;
       spawnParticles(p.x + 8, p.y + 12, 12, '#f44');
       noteDeath();
       dead.push(p);
     }
-    if (dead.length) {
-      for (const p of dead) {
-        if (Game.extraLives > 0) {
-          Game.extraLives--;
-          p.x = this.level.startX - p.id * PAWN_GAP;
-          p.y = this.level.startY;
-          p.vx = 0; p.vy = 0; p.onGround = true; p.ride = null;
-        } else {
-          this.survivors = this.survivors.filter(id => id !== p.id);
-          this.pawns = this.pawns.filter(q => q !== p);
-        }
+    for (const p of dead) {
+      if (Game.extraLives > 0) {
+        Game.extraLives--;
+        Object.assign(p, {
+          x: this.level.startX - p.id * PAWN_GAP, y: this.level.startY,
+          vx: 0, vy: 0, onGround: true, ride: null, stuck: false
+        });
+      } else {
+        this.survivors = this.survivors.filter(id => id !== p.id);
+        this.pawns = this.pawns.filter(q => q !== p);
       }
-      updateHUD();
     }
+    if (dead.length) updateHUD();
     if (!this.pawns.length) { allPawnsDead('No queda ningún peón.'); return; }
+
     const front = this.pawns[0];
-    if (front.x > this.level.goalX) { completeLevel(); return; }
+    if (front.x > this.level.goalX) {
+      this.survivors = this.survivors.filter(id =>
+        !(this.pawns.find(p => p.id === id) || {}).stuck);
+      completeLevel();
+      return;
+    }
     this.camX = Math.max(-300, Math.min(Math.max(0, this.level.length - W), front.x - W * 0.45));
     updateHUD();
   },
@@ -1166,283 +1188,176 @@ function drawPawnShape(c, x, y, w, h, letter, leader) {
 }
 
 /* ================= PIEZA: CABALLO ================= */
-const H_WALL_L = 330, H_WALL_R = 630;
-const H_GRAV = 0.62, H_JUMP = -11.5, H_SPEED = 3.6, H_CROSS_VX = 15.5, H_CROSS_VY = -6.5;
-
-const HORSE_LEVELS = [
-  { h: 1400, spikes: [], saws: [], holes: [], cps: [700] },
-  { h: 1650, spikes: [['L', 450, 60], ['R', 850, 60], ['L', 1250, 60]], saws: [], holes: [], cps: [600, 1050] },
-  { h: 1850, spikes: [['L', 380, 70], ['R', 650, 70], ['L', 950, 70], ['R', 1250, 70], ['L', 1550, 70]], saws: [], holes: [], cps: [700, 1300] },
-  { h: 2000, spikes: [['R', 500, 60], ['R', 680, 80], ['L', 950, 80], ['R', 1250, 70], ['L', 1600, 80]], saws: [], holes: [], cps: [750, 1400] },
-  { h: 2150, spikes: [['R', 450, 70], ['R', 640, 80], ['L', 900, 80], ['R', 1150, 70], ['L', 1400, 80], ['R', 1700, 70]], saws: [], holes: [], cps: [700, 1450] },
-  { h: 2250, spikes: [['L', 400, 70], ['R', 700, 70], ['L', 1050, 70], ['R', 1400, 70], ['L', 1750, 70]], saws: [['x', 480, 700, 150, 0.022], ['x', 480, 1250, 170, 0.026]], holes: [], cps: [750, 1550] },
-  { h: 2400, spikes: [['R', 400, 70], ['L', 650, 80], ['R', 950, 70], ['L', 1250, 80], ['R', 1550, 70], ['L', 1900, 80]], saws: [['x', 480, 560, 150, 0.03], ['x', 480, 1080, 160, 0.032], ['y', 620, 1500, 150, 0.028]], holes: [], cps: [800, 1650] },
-  { h: 2550, spikes: [['L', 420, 70], ['R', 760, 70], ['L', 1100, 70], ['R', 1450, 70], ['L', 1800, 70], ['R', 2150, 70]], saws: [['x', 480, 600, 150, 0.03], ['x', 480, 1300, 160, 0.034], ['y', 620, 1900, 160, 0.03]], holes: [['L', 950, 70], ['R', 1650, 70], ['L', 2300, 70]], cps: [800, 1750] },
-  { h: 2750, spikes: [['R', 380, 70], ['L', 620, 80], ['R', 900, 70], ['L', 1150, 80], ['R', 1430, 70], ['L', 1700, 80], ['R', 2000, 70], ['L', 2300, 80]], saws: [['x', 480, 520, 150, 0.032], ['x', 480, 1050, 160, 0.036], ['y', 620, 1500, 160, 0.032], ['x', 480, 2100, 150, 0.034]], holes: [['L', 800, 70], ['R', 1350, 70], ['L', 1900, 70], ['R', 2450, 70]], cps: [850, 1850] },
-  { h: 3000, spikes: [['L', 350, 70], ['R', 580, 70], ['L', 820, 80], ['R', 1060, 70], ['L', 1300, 80], ['R', 1540, 70], ['L', 1780, 80], ['R', 2020, 70], ['L', 2260, 80], ['R', 2500, 70], ['L', 2740, 80]], saws: [['x', 480, 480, 150, 0.036], ['x', 480, 900, 160, 0.04], ['y', 620, 1350, 170, 0.036], ['x', 480, 1750, 150, 0.038], ['x', 480, 2200, 160, 0.042], ['y', 620, 2650, 170, 0.038]], holes: [['L', 700, 60], ['R', 1150, 60], ['L', 1600, 60], ['R', 2050, 60], ['L', 2500, 60]], cps: [900, 1950] }
+/* ================= CABALLO: MOTOR RECUPERADO DE LA VERSION ANTERIOR ================= */
+const HORSE_KW = 22, HORSE_KH = 28, HORSE_HOLE_D = 40;
+const HORSE_PATTERNS = [
+  {w:130,h:900,f:b=>{}},
+  {w:130,h:1300,f:b=>{b.wl(300,70);b.wr(560,70);b.wl(820,70);b.wr(1000,70);}},
+  {w:130,h:1800,f:b=>{for(let i=0;i<7;i++){const a=200+i*190;if(i%2===0)b.wl(a,140);else b.wr(a,140);}}},
+  {w:130,h:2150,f:b=>{b.wl(260,150);b.beam(560,'L',60);b.wr(660,150);b.beam(960,'R',60);b.wl(1060,150);b.beam(1330,'L',60);b.wr(1430,150);b.beam(1730,'R',60);b.wl(1830,150);}},
+  {w:130,h:1700,f:b=>{b.wr(180,70);b.beam(420,'L',56);b.wl(520,130);b.wr(640,60);b.beam(780,'R',56);b.wr(880,130);b.wl(1000,60);b.beam(1120,'L',50);b.wl(1200,90);b.wr(1340,100);}},
+  {w:130,h:1500,f:b=>{b.sawH(250,1.4);b.sawH(450,1.5);b.sawV('L',560,760,1.4);b.sawH(880,1.5);b.sawV('R',960,1120,1.5);b.sawH(1180,1.6);}},
+  {w:140,h:1700,f:b=>{b.wl(200,70);b.sawH(330,1.8);b.wr(430,80);b.sawH(560,2);b.sawV('L',650,820,1.8);b.wl(900,80);b.sawH(990,2.1);b.wr(1080,80);b.sawH(1170,2.2);b.sawV('R',1210,1320,2);b.sawH(1400,2.2);}},
+  {w:150,h:1700,f:b=>{b.hl(250,110);b.sawH(420,1.6);b.hr(520,110);b.sawV('R',650,820,1.6);b.hl(760,110);b.sawH(940,1.7);b.hr(1020,110);b.sawV('L',1120,1300,1.7);b.hl(1200,110);b.sawH(1380,1.8);}},
+  {w:150,h:1900,f:b=>{b.wl(220,70);b.hr(320,110);b.sawH(470,2);b.wr(560,80);b.hl(660,110);b.sawV('L',760,920,2);b.sawH(1000,2.1);b.hr(1100,110);b.wl(1220,80);b.sawH(1320,2.2);b.hl(1420,110);b.sawV('R',1540,1680,2.2);}},
+  {w:150,h:2300,f:b=>{for(let a=200,i=0;a<=1700;a+=300,i++){if(i%2===0){b.wl(a,80);b.hr(a+100,110);b.sawH(a+230,2.6);}else{b.wr(a,80);b.hl(a+100,110);b.sawV(i%4===1?'L':'R',a+170,a+290,2.6);}}}}
 ];
-
-const Horse = {
-  lvl: 1, lv: null, player: null, respawn: null, t: 0, camY: 0, goalY: 100, floorY: 0, clock: 0,
-  load(lvl) {
-    this.lvl = lvl;
-    const d = HORSE_LEVELS[lvl - 1];
-    this.floorY = d.h - 40;
-    this.goalY = 110;
-    this.lv = {
-      h: d.h,
-      spikes: d.spikes.map(([s, y, h]) => ({ side: s, y, h })),
-      holes: d.holes.map(([s, y, h]) => ({ side: s, y, h })),
-      saws: d.saws.map(([axis, x, y, range, speed]) => ({ axis, x, y, range, speed, base: axis === 'x' ? x : y, phase: Math.random() * 6.28 })),
-      cps: d.cps.map(y => ({ x: H_WALL_R - 110, y, w: 110, h: 14, side: 'R' }))
-    };
-    this.player = { x: H_WALL_L + 120, y: this.floorY - 30, w: 24, h: 30, vx: 0, vy: 0, onGround: true, clinging: false, clingSide: 0, wantCling: 0, crossing: false, facing: 1 };
-    this.respawn = { x: this.player.x, y: this.player.y };
-    this.camY = Math.max(0, Math.min(this.lv.h - H, this.player.y - H * 0.6));
-    this.t = 0; this.clock = 0;
+function generateHorseLevel(n) {
+  const d=HORSE_PATTERNS[n-1], width=d.w, height=d.h, left=0, right=width, top=-height, BIG=600;
+  const L={solids:[],spikes:[],saws:[],holes:[],W:width,H:height,cl:0,sx0:left,sx1:right,top,deathY:160};
+  const solid=(x,y,w,h)=>L.solids.push({x,y,w,h});
+  solid(-BIG,0,right+2*BIG,300);
+  solid(left,top-400,width,400);
+  solid(left,top+160,56,14);
+  L.goal={x:left+10,y:top+116,w:30,h:44};
+  const addSaw=(ax,ay,bx,by,speed)=>{
+    const dist=Math.hypot(bx-ax,by-ay);
+    speed*=0.75;
+    L.saws.push({ax,ay,bx,by,d:dist,s:speed,r:11,p:dist*((L.saws.length*0.37)%1),dir:1,x:ax,y:ay,a:0});
+  };
+  const b={
+    wl:(alt,h)=>{h=Math.round(h*0.65);L.spikes.push({x:left,y:-alt-h,w:13,h,d:'r'});},
+    wr:(alt,h)=>{h=Math.round(h*0.65);L.spikes.push({x:right-13,y:-alt-h,w:13,h,d:'l'});},
+    hl:(alt,h)=>L.holes.push({side:-1,x:left-HORSE_HOLE_D,y:-alt-h,w:HORSE_HOLE_D,h}),
+    hr:(alt,h)=>L.holes.push({side:1,x:right,y:-alt-h,w:HORSE_HOLE_D,h}),
+    beam:(alt,side,gap)=>{gap+=30;const bw=width-gap,bx=side==='L'?left:left+gap;solid(bx,-alt-14,bw,14);L.spikes.push({x:bx,y:-alt,w:bw,h:10,d:'d'});},
+    sawH:(alt,speed)=>addSaw(left+15,-alt,right-15,-alt,speed),
+    sawV:(side,a0,a1,speed)=>{const x=side==='L'?left+15:right-15;addSaw(x,-a0,x,-a1,speed);}
+  };
+  d.f(b);
+  const yTop=top-400,yBot=300;
+  for(const side of [-1,1]){
+    const holes=L.holes.filter(h=>h.side===side).sort((a,b)=>a.y-b.y);
+    const x=side<0?left-HORSE_HOLE_D:right;
+    const outer=side<0?left-BIG:right+HORSE_HOLE_D;
+    solid(outer,yTop,BIG-(side<0?HORSE_HOLE_D:0),yBot-yTop);
+    let y=yTop;
+    for(const h of holes){if(h.y>y)solid(x,y,HORSE_HOLE_D,h.y-y);y=h.y+h.h;}
+    solid(x,y,HORSE_HOLE_D,yBot-y);
+  }
+  L.startX=left+width/2-HORSE_KW/2;L.startY=-HORSE_KH;
+  L.camMaxX=left+width/2-W/2;L.camMinX=L.camMaxX;
+  return L;
+}
+function makeHorsePlayer(L){
+  return {x:L.startX,y:L.startY,w:HORSE_KW,h:HORSE_KH,vx:0,vy:0,onGround:false,face:1,
+    jbuf:0,coyote:0,wallT:0,wallSide:0,lock:0,noCling:0,clinging:false,squash:0};
+}
+const Horse={
+  lvl:1,lv:null,player:null,camX:0,camY:-460,t:0,
+  load(lvl){
+    this.lvl=lvl;this.lv=generateHorseLevel(lvl);this.player=makeHorsePlayer(this.lv);
+    this.camX=this.lv.camMinX;this.camY=-460;this.t=0;updateHUD();
+  },
+  die(){
+    noteDeath();spawnParticles(this.player.x+11,this.player.y+14,20,'#f44');
+    document.getElementById('death-msg').textContent='EL CABALLO HA CAÍDO';
+    document.getElementById('death-sub').textContent='Vuelve a intentarlo.';
+    showScreen('death');
+  },
+  update(){
+    const k=this.player,L=this.lv;if(!k||!L)return;this.t++;
+    const dir=(keys['ArrowRight']?1:0)-(keys['ArrowLeft']?1:0);
+    for(const a of L.saws){
+      a.p+=a.dir*a.s;
+      if(a.p>a.d){a.p=a.d;a.dir=-1;}else if(a.p<0){a.p=0;a.dir=1;}
+      a.x=a.ax+(a.bx-a.ax)*a.p/a.d;a.y=a.ay+(a.by-a.ay)*a.p/a.d;a.a+=0.3;
+    }
+    if(just['Space'])k.jbuf=7;else if(k.jbuf>0)k.jbuf--;
+    if(dir)k.face=dir;
+    if(k.lock>0)k.lock--;
+    if(k.onGround)k.coyote=6;else if(k.coyote>0)k.coyote--;
+    let wallDir=0,wallSolid=null;
+    if(!k.onGround){
+      const leftProbe={x:k.x-9,y:k.y+3,w:9,h:k.h-6},rightProbe={x:k.x+k.w,y:k.y+3,w:9,h:k.h-6};
+      const leftSolid=L.solids.find(o=>rectOverlap(leftProbe,o)),rightSolid=L.solids.find(o=>rectOverlap(rightProbe,o));
+      if(leftSolid&&keys['KeyA']){wallDir=-1;wallSolid=leftSolid;}
+      else if(rightSolid&&keys['KeyD']){wallDir=1;wallSolid=rightSolid;}
+      else if(leftSolid){wallDir=-1;wallSolid=leftSolid;}
+      else if(rightSolid){wallDir=1;wallSolid=rightSolid;}
+    }
+    if(wallDir){k.wallT=7;k.wallSide=wallDir;}else if(k.wallT>0)k.wallT--;
+    if(k.noCling>0)k.noCling--;
+    k.clinging=wallDir!==0&&((wallDir<0&&keys['KeyA'])||(wallDir>0&&keys['KeyD']))&&k.lock<=0&&k.noCling<=0;
+    if(k.clinging&&wallSolid)k.x=wallDir<0?wallSolid.x+wallSolid.w:wallSolid.x-k.w;
+    if(k.jbuf>0){
+      if(k.coyote>0){
+        k.vy=-11.2;k.vx=dir?dir*3.6:k.face*1.5;k.coyote=0;k.jbuf=0;k.onGround=false;k.squash=-0.2;
+        playTone(420,0.08,'square',0.06);
+      }else if(k.wallT>0){
+        const same=(k.wallSide<0&&keys['KeyA'])||(k.wallSide>0&&keys['KeyD'])||dir===k.wallSide;
+        k.vy=-11.4;k.jbuf=0;k.clinging=false;k.wallT=0;
+        if(same){k.vx=k.wallSide*1.5;k.face=k.wallSide;k.noCling=12;}
+        else{k.vx=-k.wallSide*4.4;k.face=-k.wallSide;k.lock=9;}
+        playTone(520,0.08,'square',0.06);
+      }
+    }
+    if(k.onGround)k.vx+=(dir*3.1-k.vx)*0.4;
+    else if(k.lock<=0){if(dir)k.vx+=(dir*3.2-k.vx)*0.08;else k.vx*=0.985;}
+    k.vy=Math.min(11,k.vy+0.5);
+    if(k.clinging){k.vy=0;k.vx=0;}
+    k.x+=k.vx;
+    for(const o of L.solids)if(rectOverlap(k,o)){if(k.vx>0)k.x=o.x-k.w;else if(k.vx<0)k.x=o.x+o.w;k.vx=0;}
+    const fallV=k.vy,was=k.onGround;k.y+=k.vy;k.onGround=false;
+    for(const o of L.solids)if(rectOverlap(k,o)){
+      if(k.vy>0){k.y=o.y-k.h;k.onGround=true;}else if(k.vy<0)k.y=o.y+o.h;
+      k.vy=0;
+    }
+    if(k.onGround&&!was&&fallV>3){k.squash=Math.min(0.3,fallV*0.03);playTone(150,0.05,'triangle',0.05);}
+    k.squash*=0.85;
+    const hit={x:k.x+3,y:k.y+3,w:k.w-6,h:k.h-5};
+    for(const h of L.spikes)if(rectOverlap(hit,{x:h.x+4,y:h.y+4,w:Math.max(2,h.w-8),h:Math.max(2,h.h-7)})){this.die();return;}
+    for(const a of L.saws){
+      const cx=clamp(a.x,hit.x,hit.x+hit.w),cy=clamp(a.y,hit.y,hit.y+hit.h);
+      if(Math.hypot(a.x-cx,a.y-cy)<a.r-4){this.die();return;}
+    }
+    for(const h of L.holes)if(rectOverlap(hit,{x:h.x+3,y:h.y+3,w:h.w-6,h:h.h-6})){this.die();return;}
+    if(k.y>L.deathY){this.die();return;}
+    if(rectOverlap(k,L.goal)){completeLevel();return;}
+    const tx=clamp(k.x+k.w/2-W/2,L.camMinX,L.camMaxX);
+    this.camX+=(tx-this.camX)*0.12;
+    const ty=clamp(k.y-300,L.top-60,-460);
+    this.camY+=(ty-this.camY)*0.12;
+    const cf=L.cl?L.cl/(L.cl+L.H*0.7):0;
+    const hf=L.cl?clamp((k.x-L.startX)/(L.sx0-L.startX),0,1):1;
+    const vf=clamp(-k.y/(L.H-60),0,1);
+    document.getElementById('prog').style.width=(100*(cf*hf+(1-cf)*vf))+'%';
     updateHUD();
   },
-  wallKey(side) { return side === 1 ? keys['KeyA'] : keys['KeyD']; },
-  wallArrow(side) { return side === 1 ? keys['ArrowLeft'] : keys['ArrowRight']; },
-  respawnNow() {
-    const p = this.player;
-    p.x = this.respawn.x; p.y = this.respawn.y;
-    p.vx = 0; p.vy = 0; p.clinging = false; p.wantCling = 0; p.onGround = false;
-    this.camY = Math.max(0, Math.min(this.lv.h - H, p.y - H * 0.6));
+  progress(){
+    if(!this.player||!this.lv)return 0;
+    return clamp(-this.player.y/(this.lv.H-60),0,1);
   },
-  die() {
-    noteDeath();
-    spawnParticles(this.player.x + 12, this.player.y + 15, 14, '#f44');
-    this.respawnNow();
-  },
-  update() {
-    if (!this.lv) return;
-    const p = this.player, lv = this.lv;
-    this.t++;
-    const dir = (keys['ArrowRight'] ? 1 : 0) - (keys['ArrowLeft'] ? 1 : 0);
-    if (dir) p.facing = dir;
-
-    /* Pegarse a la pared: solo con A (izquierda) o D (derecha) */
-    if (p.clinging) {
-      if (!this.wallKey(p.clingSide)) {
-        p.clinging = false;
-      } else {
-        p.vx = 0; p.vy = 0;
-        const near = p.clingSide === 1 ? Math.abs(p.x - H_WALL_L) < 4 : Math.abs(p.x + p.w - H_WALL_R) < 4;
-        if (!near) p.clinging = false;
-      }
+  draw(){
+    const L=this.lv,k=this.player;if(!L||!k)return;
+    ctx.save();ctx.translate(-Math.round(this.camX),-Math.round(this.camY));
+    for(const o of L.solids){
+      ctx.fillStyle='#34344a';ctx.fillRect(o.x,o.y,o.w,o.h);
+      ctx.strokeStyle='#6a6a86';ctx.lineWidth=2;ctx.strokeRect(o.x,o.y,o.w,o.h);
     }
-
-    /* Salto */
-    if (just['Space']) {
-      if (p.clinging) {
-        const same = this.wallKey(p.clingSide) || this.wallArrow(p.clingSide);
-        p.clinging = false;
-        if (same) {
-          p.vy = H_JUMP; p.vx = 0; p.wantCling = p.clingSide;
-          playTone(430, 0.07, 'square', 0.07);
-        } else {
-          p.vx = p.clingSide === 1 ? H_CROSS_VX : -H_CROSS_VX;
-          p.vy = H_CROSS_VY; p.wantCling = 0; p.crossing = true;
-          playTone(360, 0.08, 'square', 0.07);
-        }
-      } else if (p.onGround) {
-        p.vy = H_JUMP; p.vx = dir * H_SPEED;
-        playTone(380, 0.07, 'square', 0.07);
-      }
+    for(const h of L.holes){
+      ctx.fillStyle='#050507';ctx.fillRect(h.x,h.y,h.w,h.h);
+      ctx.strokeStyle='#e22';ctx.lineWidth=2;ctx.strokeRect(h.x,h.y,h.w,h.h);
     }
-
-    /* Física */
-    if (!p.clinging) {
-      if (!p.crossing) p.vx = dir * H_SPEED;
-      p.vy = Math.min(15, p.vy + H_GRAV);
-      p.x += p.vx;
-      p.y += p.vy;
+    for(const h of L.spikes){
+      ctx.fillStyle='#e22';ctx.beginPath();
+      if(h.d==='r'){ctx.moveTo(h.x,h.y);ctx.lineTo(h.x+h.w,h.y+h.h/2);ctx.lineTo(h.x,h.y+h.h);}
+      else if(h.d==='l'){ctx.moveTo(h.x+h.w,h.y);ctx.lineTo(h.x,h.y+h.h/2);ctx.lineTo(h.x+h.w,h.y+h.h);}
+      else if(h.d==='d'){ctx.moveTo(h.x,h.y);ctx.lineTo(h.x+h.w/2,h.y+h.h);ctx.lineTo(h.x+h.w,h.y);}
+      else{ctx.moveTo(h.x,h.y+h.h);ctx.lineTo(h.x+h.w/2,h.y);ctx.lineTo(h.x+h.w,h.y+h.h);}
+      ctx.fill();
     }
-
-    /* Topes de pared */
-    if (p.x < H_WALL_L) { p.x = H_WALL_L; if (p.vx < 0) p.vx = 0; p.crossing = false; }
-    if (p.x + p.w > H_WALL_R) { p.x = H_WALL_R - p.w; if (p.vx > 0) p.vx = 0; p.crossing = false; }
-
-    /* Engancharse a la pared */
-    if (!p.clinging && !p.onGround) {
-      const nearL = p.x - H_WALL_L < 10 && p.x - H_WALL_L > -2;
-      const nearR = H_WALL_R - (p.x + p.w) < 10 && H_WALL_R - (p.x + p.w) > -2;
-      if (nearL && this.wallKey(1)) { p.x = H_WALL_L; this.cling(1); }
-      else if (nearR && this.wallKey(2)) { p.x = H_WALL_R - p.w; this.cling(2); }
+    for(const a of L.saws){
+      ctx.save();ctx.translate(a.x,a.y);ctx.rotate(a.a);ctx.fillStyle='#d0d0da';
+      ctx.beginPath();for(let i=0;i<16;i++){const ang=i*Math.PI/8,rad=i%2?a.r*.68:a.r;ctx.lineTo(Math.cos(ang)*rad,Math.sin(ang)*rad);}
+      ctx.closePath();ctx.fill();ctx.restore();
     }
-    /* Volver a pegarse tras subir por la misma pared */
-    if (!p.clinging && p.wantCling && p.vy >= 0) {
-      if (p.wantCling === 1 && p.x - H_WALL_L < 8 && this.wallKey(1)) { p.x = H_WALL_L; this.cling(1); }
-      if (p.wantCling === 2 && H_WALL_R - (p.x + p.w) < 8 && this.wallKey(2)) { p.x = H_WALL_R - p.w; this.cling(2); }
-    }
-
-    /* Suelo y repisas */
-    p.onGround = false;
-    if (p.y + p.h >= this.floorY && p.vy >= 0) {
-      p.y = this.floorY - p.h; p.vy = 0; p.onGround = true;
-    }
-    for (const c of lv.cps) {
-      if (p.vy >= 0 && p.x + p.w > c.x && p.x < c.x + c.w) {
-        const prev = p.y + p.h - p.vy;
-        if (prev <= c.y + 8 && p.y + p.h >= c.y) {
-          p.y = c.y - p.h; p.vy = 0; p.onGround = true;
-          this.respawn = { x: c.x + 40, y: c.y - p.h };
-        }
-      }
-    }
-    if (p.onGround) { p.wantCling = 0; p.crossing = false; }
-
-    /* Pinchos, sierras y huecos */
-    const px = p.x + 5, py = p.y + 4, pw = p.w - 10, ph = p.h - 6;
-    for (const s of lv.spikes) {
-      const r = s.side === 'L' ? { x: H_WALL_L, y: s.y, w: 12, h: s.h } : { x: H_WALL_R - 12, y: s.y, w: 12, h: s.h };
-      if (px < r.x + r.w && px + pw > r.x && py < r.y + r.h && py + ph > r.y) { this.die(); return; }
-    }
-    for (const s of lv.holes) {
-      const r = s.side === 'L' ? { x: H_WALL_L, y: s.y, w: 24, h: s.h } : { x: H_WALL_R - 24, y: s.y, w: 24, h: s.h };
-      if (px < r.x + r.w && px + pw > r.x && py < r.y + r.h && py + ph > r.y) { this.die(); return; }
-    }
-    for (const s of lv.saws) {
-      const sx = s.axis === 'x' ? s.base + Math.sin(this.t * s.speed + s.phase) * s.range : s.x;
-      const sy = s.axis === 'y' ? s.base + Math.sin(this.t * s.speed + s.phase) * s.range : s.y;
-      s.cx = sx; s.cy = sy;
-      const dx = (p.x + p.w / 2) - sx, dy = (p.y + p.h / 2) - sy;
-      if (dx * dx + dy * dy < 22 * 22) { this.die(); return; }
-    }
-
-    /* Meta: salir por arriba */
-    if (p.y < this.goalY) { completeLevel(); return; }
-
-    /* Cámara */
-    const target = clamp(p.y - H * 0.62, 0, Math.max(0, lv.h - H));
-    this.camY = lerp(this.camY, target, 0.12);
-    updateHUD();
-  },
-  cling(side) {
-    const p = this.player;
-    p.clinging = true; p.clingSide = side; p.vx = 0; p.vy = 0; p.wantCling = 0; p.crossing = false;
-    playTone(500, 0.04, 'sine', 0.05);
-  },
-  progress() {
-    if (!this.player) return 0;
-    return 1 - clamp((this.player.y - this.goalY) / (this.floorY - this.goalY), 0, 1);
-  },
-  draw() {
-    if (!this.lv) return;
-    const lv = this.lv, cam = this.camY;
-    ctx.save();
-    ctx.translate(0, -cam);
-    /* fondo de torre */
-    ctx.fillStyle = '#0e0e13'; ctx.fillRect(H_WALL_L, 0, H_WALL_R - H_WALL_L, lv.h);
-    for (let y = 0; y < lv.h; y += 80) {
-      ctx.strokeStyle = 'rgba(255,255,255,.03)';
-      ctx.beginPath(); ctx.moveTo(H_WALL_L, y); ctx.lineTo(H_WALL_R, y); ctx.stroke();
-    }
-    /* paredes */
-    ctx.fillStyle = '#26262f';
-    ctx.fillRect(H_WALL_L - 70, 0, 70, lv.h);
-    ctx.fillRect(H_WALL_R, 0, 70, lv.h);
-    ctx.fillStyle = 'rgba(255,255,255,.05)';
-    for (let y = 0; y < lv.h; y += 56) {
-      ctx.fillRect(H_WALL_L - 70, y, 70, 2);
-      ctx.fillRect(H_WALL_R, y, 70, 2);
-    }
-    /* salida */
-    const grd = ctx.createLinearGradient(0, this.goalY - 40, 0, this.goalY + 50);
-    grd.addColorStop(0, 'rgba(120,255,180,.35)');
-    grd.addColorStop(1, 'rgba(120,255,180,0)');
-    ctx.fillStyle = grd;
-    ctx.fillRect(H_WALL_L, this.goalY - 40, H_WALL_R - H_WALL_L, 90);
-    ctx.fillStyle = '#8ef0b8';
-    ctx.font = '600 13px system-ui, sans-serif'; ctx.textAlign = 'center';
-    ctx.fillText('SALIDA', (H_WALL_L + H_WALL_R) / 2, this.goalY - 6);
-    /* suelo */
-    ctx.fillStyle = '#2a2a34';
-    ctx.fillRect(H_WALL_L - 70, this.floorY, (H_WALL_R - H_WALL_L) + 140, lv.h - this.floorY);
-    /* repisas / checkpoints */
-    for (const c of lv.cps) {
-      ctx.fillStyle = '#3c3c4a';
-      ctx.fillRect(c.x, c.y, c.w, c.h);
-      ctx.fillStyle = 'rgba(120,255,180,.5)';
-      ctx.fillRect(c.x, c.y, c.w, 2);
-    }
-    /* pinchos de pared */
-    for (const s of lv.spikes) {
-      ctx.fillStyle = '#e02b40';
-      ctx.beginPath();
-      if (s.side === 'L') {
-        ctx.moveTo(H_WALL_L, s.y); ctx.lineTo(H_WALL_L + 16, s.y + s.h / 2); ctx.lineTo(H_WALL_L, s.y + s.h);
-      } else {
-        ctx.moveTo(H_WALL_R, s.y); ctx.lineTo(H_WALL_R - 16, s.y + s.h / 2); ctx.lineTo(H_WALL_R, s.y + s.h);
-      }
-      ctx.closePath(); ctx.fill();
-    }
-    /* huecos con pinchos dentro */
-    for (const s of lv.holes) {
-      const hx = s.side === 'L' ? H_WALL_L - 46 : H_WALL_R;
-      ctx.fillStyle = '#08080a';
-      ctx.fillRect(hx, s.y, 46, s.h);
-      ctx.fillStyle = '#e02b40';
-      for (let i = 0; i < 3; i++) {
-        const yy = s.y + 6 + i * (s.h / 3);
-        ctx.beginPath();
-        if (s.side === 'L') {
-          ctx.moveTo(H_WALL_L, yy); ctx.lineTo(H_WALL_L + 12, yy + 6); ctx.lineTo(H_WALL_L, yy + 12);
-        } else {
-          ctx.moveTo(H_WALL_R, yy); ctx.lineTo(H_WALL_R - 12, yy + 6); ctx.lineTo(H_WALL_R, yy + 12);
-        }
-        ctx.fill();
-      }
-    }
-    /* sierras */
-    for (const s of lv.saws) {
-      const sx = s.axis === 'x' ? s.base + Math.sin(this.t * s.speed + s.phase) * s.range : s.x;
-      const sy = s.axis === 'y' ? s.base + Math.sin(this.t * s.speed + s.phase) * s.range : s.y;
-      this.drawSaw(sx, sy, 18, this.t);
-    }
-    /* caballo */
-    const p = this.player;
-    const bob = p.clinging ? 0 : (p.onGround ? Math.sin(this.t * 0.12) * 0.5 : 0);
-    drawGlyph('♞', p.x + p.w / 2, p.y + p.h - 4 + bob, 40, p.clinging ? '#ffe3a0' : '#fff');
-    ctx.restore();
-
-    /* aviso de pared */
-    if (settings.caballoWallHint && this.player && !this.player.clinging) {
-      const p2 = this.player;
-      const nearL = Math.abs(p2.x - H_WALL_L) < 70, nearR = Math.abs(H_WALL_R - (p2.x + p2.w)) < 70;
-      if (nearL || nearR) {
-        ctx.fillStyle = 'rgba(255,227,160,.85)';
-        ctx.font = '600 12px system-ui, sans-serif'; ctx.textAlign = 'center';
-        ctx.fillText((nearL ? 'A' : 'D') + ' para pegarte', nearL ? H_WALL_L + 60 : H_WALL_R - 60, p2.y - this.camY - 12);
-      }
-    }
-  },
-  drawSaw(x, y, r, t) {
-    ctx.save(); ctx.translate(x, y); ctx.rotate(t * 0.16);
-    ctx.fillStyle = '#c9c9d6';
-    ctx.beginPath();
-    for (let i = 0; i < 12; i++) {
-      const a = (i / 12) * Math.PI * 2, a2 = a + Math.PI / 12;
-      ctx.lineTo(Math.cos(a) * r, Math.sin(a) * r);
-      ctx.lineTo(Math.cos(a2) * r * 0.62, Math.sin(a2) * r * 0.62);
-    }
-    ctx.closePath(); ctx.fill();
-    ctx.fillStyle = '#7a1a28';
-    ctx.beginPath(); ctx.arc(0, 0, r * 0.22, 0, Math.PI * 2); ctx.fill();
-    ctx.restore();
+    ctx.fillStyle='#fff';ctx.fillRect(L.goal.x,L.goal.y,5,L.goal.h);
+    ctx.fillStyle='#8ef0b8';ctx.beginPath();ctx.moveTo(L.goal.x+5,L.goal.y);ctx.lineTo(L.goal.x+25,L.goal.y+10);ctx.lineTo(L.goal.x+5,L.goal.y+20);ctx.fill();
+    drawGlyph('♞',k.x+k.w/2,k.y+k.h-2,38,'#fff');
+    drawParticles();ctx.restore();
   }
 };
-
-function drawGlyph(glyph, cx, cy, size, color) {
-  ctx.save();
-  ctx.textAlign = 'center'; ctx.textBaseline = 'alphabetic';
-  ctx.font = size + 'px Georgia, "Times New Roman", serif';
-  ctx.shadowColor = 'rgba(0,0,0,.6)'; ctx.shadowBlur = 8;
-  ctx.fillStyle = color;
-  ctx.fillText(glyph, cx, cy);
-  ctx.restore();
-}
 
 /* ================= PIEZA: ALFIL ================= */
 const B_GRAV = 0.62, B_JUMP = -12.4, B_BASE_MAX = 4.2, B_BOOST_MAX = 5.6, B_ACCEL = 0.72, B_AIR_ACCEL = 0.55;
