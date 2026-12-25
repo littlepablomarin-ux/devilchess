@@ -940,6 +940,9 @@ async function authSubmit() {
   showScreen('menu');
 }
 async function logout() {
+  if (dcPresenceTimer) clearInterval(dcPresenceTimer);
+  if (dcMessageTimer) clearInterval(dcMessageTimer);
+  dcMessageIds.clear();
   if (dcSupabase) await dcSupabase.auth.signOut();
   dcAuthUserId = null; playerName = ''; store('dc-name', '');
   document.getElementById('menu-player').textContent = '';
