@@ -265,3 +265,26 @@ grant select, update on public.player_messages to authenticated;
 grant insert on public.player_messages to authenticated;
 grant select on public.admin_audit to authenticated;
 grant usage, select on sequence public.admin_audit_id_seq to authenticated;
+
+
+-- Administrative rank hierarchy. PMS is the single protected central administrator.
+alter table public.profiles drop constraint if exists profiles_role_check;
+alter table public.profiles add constraint profiles_role_check
+  check (role in ('player','admin','privileged','central_admin'));
+
+create unique index if not exists one_central_admin_profile
+  on public.profiles ((role)) where role='central_admin';
+
+create or replace function public.is_admin()
+returns boolean language sql stable security definer set search_path = ''
+as $$
+  select exists(select 1 from public.profiles
+    where id=(select auth.uid()) and role in ('admin','central_admin'));
+$$;
+
+create or replace function public.is_central_admin()
+returns boolean language sql stable security definer set search_path = ''
+as $$
+  select exists(select 1 from public.profiles
+    where id=(select auth.uid()) and role='central_admin' and username='PMS');
+$$;
