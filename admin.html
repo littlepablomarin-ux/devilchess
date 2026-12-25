@@ -97,8 +97,6 @@ main{width:min(1180px,94vw);margin:38px auto 70px}.brand{letter-spacing:.18em;co
  async function refresh(){
   msg('Actualizando estadísticas…');
   const central=window.DEVIL_CHESS_ADMIN_ROLE==='central_admin';
-  el('usersPanel').classList.remove('hidden');
-  el('progressAdminPanel').classList.remove('hidden');
   el('createAdminPanel').classList.toggle('hidden',!central);
   el('progressEditor').classList.toggle('hidden',!central);
   el('economyAdminPanel').classList.toggle('hidden',!central);
