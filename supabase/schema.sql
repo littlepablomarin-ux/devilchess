@@ -288,3 +288,22 @@ as $$
   select exists(select 1 from public.profiles
     where id=(select auth.uid()) and role='central_admin' and username='PMS');
 $$;
+
+
+-- Saved level unlocks for each player's piece.
+drop index if exists public.one_central_admin_profile;
+alter table public.profiles
+  add column if not exists unlocked_pawn_level integer not null default 1,
+  add column if not exists unlocked_knight_level integer not null default 1;
+alter table public.profiles drop constraint if exists profiles_unlocked_pawn_level_check;
+alter table public.profiles add constraint profiles_unlocked_pawn_level_check check (unlocked_pawn_level between 1 and 10);
+alter table public.profiles drop constraint if exists profiles_unlocked_knight_level_check;
+alter table public.profiles add constraint profiles_unlocked_knight_level_check check (unlocked_knight_level between 1 and 10);
+
+-- ADMIN CENTRAL is a rank, not a single hard-coded username.
+create or replace function public.is_central_admin()
+returns boolean language sql stable security definer set search_path = ''
+as $$
+  select exists(select 1 from public.profiles
+    where id=(select auth.uid()) and role='central_admin');
+$$;
