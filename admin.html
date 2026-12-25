@@ -5,6 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>DEVIL CHESS · Admin</title>
 <style>
+.user-actions{display:flex;gap:8px;flex-wrap:wrap;margin:14px 0}.user-actions button{font-size:12px}.detail-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin:14px 0}.detail-item{background:#0d1422;border:1px solid var(--line);border-radius:10px;padding:12px;min-width:0}.detail-item b{display:block;color:var(--blue);font-size:12px;margin-bottom:4px}.detail-item span{overflow-wrap:anywhere}.online{color:#7ee0b1}.offline{color:#ffb36b}@media(max-width:760px){.detail-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
 :root{color-scheme:dark;--bg:#090b12;--panel:#121725;--line:#263047;--muted:#9aa6bd;--blue:#61c7ff;--white:#f4f7ff;--red:#ff7272}
 *{box-sizing:border-box}body{margin:0;background:radial-gradient(ellipse at top,#17243b 0,#090b12 55%);color:var(--white);font:15px/1.5 system-ui,-apple-system,Segoe UI,sans-serif;min-height:100vh}
 main{width:min(1180px,94vw);margin:38px auto 70px}.brand{letter-spacing:.18em;color:var(--blue);font-size:12px;font-weight:800}.top{display:flex;justify-content:space-between;align-items:center;gap:16px;margin-bottom:26px}h1{font-size:clamp(28px,5vw,44px);margin:5px 0}h2{font-size:19px;margin:0 0 15px}p{color:var(--muted)}.panel{background:rgba(18,23,37,.94);border:1px solid var(--line);border-radius:16px;padding:22px;margin:18px 0;box-shadow:0 12px 35px #0003}.login{max-width:430px;margin:9vh auto}.grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:13px}.stat{background:#0d1422;border:1px solid var(--line);border-radius:12px;padding:17px}.stat strong{display:block;font-size:30px;color:var(--blue)}.stat span{color:var(--muted);font-size:13px}input,textarea,button{font:inherit}input,textarea{width:100%;background:#080e19;border:1px solid #35435e;border-radius:9px;color:white;padding:11px;margin:6px 0 13px}textarea{min-height:100px;resize:vertical}button{border:1px solid #3c5975;border-radius:9px;padding:10px 15px;background:#18304b;color:white;cursor:pointer;font-weight:700}button:hover{border-color:var(--blue)}button.secondary{background:transparent}button.danger{border-color:#7c3d4a;background:#3a1d2a}.actions{display:flex;gap:9px;flex-wrap:wrap}.muted{color:var(--muted)}.error{color:var(--red);white-space:pre-wrap}.ok{color:#7ee0b1}.table-wrap{overflow:auto}table{width:100%;border-collapse:collapse;min-width:720px}th,td{text-align:left;padding:11px;border-bottom:1px solid var(--line);vertical-align:top}th{color:var(--muted);font-size:12px;text-transform:uppercase;letter-spacing:.07em}tr[data-id]{cursor:pointer}tr[data-id]:hover{background:#ffffff08}.cols{display:grid;grid-template-columns:1fr 1fr;gap:16px}.hidden{display:none!important}.tag{display:inline-block;padding:3px 8px;border:1px solid #3a526f;border-radius:30px;color:#b8dfff;font-size:12px}.small{font-size:12px}.entry{display:flex;justify-content:space-between;gap:12px;align-items:flex-start;padding:12px 0;border-bottom:1px solid var(--line)}@media(max-width:760px){.grid{grid-template-columns:repeat(2,minmax(0,1fr))}.cols{grid-template-columns:1fr}.top{align-items:flex-start;flex-direction:column}.panel{padding:16px}}
@@ -29,8 +30,8 @@ main{width:min(1180px,94vw);margin:38px auto 70px}.brand{letter-spacing:.18em;co
   <div class="stat"><strong id="attemptCount">—</strong><span>Intentos guardados</span></div>
   <div class="stat"><strong id="progressCount">—</strong><span>Entradas de progreso</span></div>
  </div>
- <section class="panel"><h2>Jugadores</h2><p class="small">Pulsa un jugador para ver sus tiempos. “Atascado” se estima con su último nivel registrado, no con su ubicación física.</p><div class="table-wrap"><table><thead><tr><th>Usuario</th><th>Se unió</th><th>Última actividad</th><th>En qué nivel</th><th>Intentos</th></tr></thead><tbody id="usersBody"><tr><td colspan="5">Cargando…</td></tr></tbody></table></div></section>
- <section id="playerPanel" class="panel hidden"><div class="top"><h2 id="playerTitle">Jugador</h2><button class="secondary" id="closePlayer">CERRAR</button></div><div class="table-wrap"><table><thead><tr><th>Pieza</th><th>Nivel</th><th>Dificultad</th><th>Tiempo</th><th>Muertes</th><th>Fecha</th></tr></thead><tbody id="attemptsBody"></tbody></table></div></section>
+ <section class="panel"><h2>Jugadores</h2><p class="small">Pulsa una cuenta para abrir su ficha completa. El estado conectado se calcula con la última señal del juego (aprox. 90 segundos).</p><div class="table-wrap"><table><thead><tr><th>Usuario</th><th>Se unió</th><th>Última actividad</th><th>En qué nivel</th><th>Intentos</th></tr></thead><tbody id="usersBody"><tr><td colspan="5">Cargando…</td></tr></tbody></table></div></section>
+ <section id="playerPanel" class="panel hidden"><div class="top"><h2 id="playerTitle">Cuenta</h2><button class="secondary" id="closePlayer">CERRAR</button></div><div id="playerDetails">Cargando cuenta…</div></section>
  <section class="panel"><h2>Editar progreso del juego</h2><p class="small">Estas entradas se publican en el menú Progreso cuando el juego esté conectado a Supabase.</p><input id="entryId" type="hidden"><div class="cols"><label>Versión<input id="version" placeholder="2.2"></label><label>Fecha<input id="entryDate" type="date"></label></div><label>Descripción<textarea id="entryContent" placeholder="Describe el cambio…"></textarea></label><div class="actions"><button id="saveEntry">GUARDAR ENTRADA</button><button class="secondary" id="clearEntry">LIMPIAR</button></div><div id="progressList"></div></section>
  <p id="status" class="muted small"></p>
 </div>
@@ -81,20 +82,100 @@ main{width:min(1180px,94vw);margin:38px auto 70px}.brand{letter-spacing:.18em;co
   el('attemptCount').textContent=attempts.length;el('progressCount').textContent=(g.data||[]).length;
   renderUsers();renderProgress(g.data||[]);msg('Datos actualizados.');
  }
+
+ let selectedPlayerId=null;
+ async function adminAction(payload){
+  const {data,error}=await client.functions.invoke('admin-users',{body:payload});
+  if(error)throw error;
+  if(data?.error)throw new Error(data.error);
+  return data;
+ }
+ function ago(v){
+  if(!v)return 'Nunca';
+  const ms=Math.max(0,Date.now()-new Date(v).getTime());
+  if(ms<60000)return 'hace '+Math.floor(ms/1000)+' s';
+  if(ms<3600000)return 'hace '+Math.floor(ms/60000)+' min';
+  if(ms<86400000)return 'hace '+Math.floor(ms/3600000)+' h';
+  return 'hace '+Math.floor(ms/86400000)+' días';
+ }
  function renderUsers(){
   el('usersBody').innerHTML=profiles.map(u=>{
    const n=attempts.filter(a=>a.user_id===u.id).length;
    const level=u.current_piece?(u.current_piece.toUpperCase()+' · '+(u.current_level||'?')):'Sin actividad registrada';
-   return '<tr data-id="'+esc(u.id)+'"><td><b>'+esc(u.username)+'</b> '+(u.role==='admin'?'<span class="tag">ADMIN</span>':'')+'</td><td>'+date(u.created_at)+'</td><td>'+date(u.last_seen)+'</td><td>'+esc(level)+'</td><td>'+n+'</td></tr>';
+   const online=u.last_seen&&Date.now()-new Date(u.last_seen).getTime()<90000;
+   return '<tr data-id="'+esc(u.id)+'"><td><b>'+esc(u.username)+'</b> '+(u.role==='admin'?'<span class="tag">ADMIN</span>':'')+(u.is_banned?'<span class="tag">BLOQUEADO</span>':'')+'<br><span class="muted small">'+esc(u.email||'')+'</span></td><td>'+date(u.created_at)+'</td><td><span class="'+(online?'online':'offline')+'">'+(online?'● Conectado':'● Desconectado')+'</span><br><span class="muted small">'+ago(u.last_seen)+'</span></td><td>'+esc(level)+'</td><td>'+n+'</td></tr>';
   }).join('')||'<tr><td colspan="5">Todavía no hay jugadores sincronizados.</td></tr>';
   el('usersBody').querySelectorAll('tr[data-id]').forEach(tr=>tr.addEventListener('click',()=>showPlayer(tr.dataset.id)));
  }
- function showPlayer(id){
-  const u=profiles.find(x=>x.id===id);if(!u)return;
-  el('playerTitle').textContent=u.username+' · Historial';
-  const list=attempts.filter(a=>a.user_id===id);
-  el('attemptsBody').innerHTML=list.map(a=>'<tr><td>'+esc(a.piece)+'</td><td>'+a.level+'</td><td>'+esc(a.diff)+'</td><td>'+fmt(a.time_seconds)+'</td><td>'+a.deaths+'</td><td>'+date(a.created_at)+'</td></tr>').join('')||'<tr><td colspan="6">Sin intentos sincronizados.</td></tr>';
+ async function showPlayer(id){
+  selectedPlayerId=id;
   el('playerPanel').classList.remove('hidden');
+  el('playerTitle').textContent='Cargando cuenta…';
+  el('playerDetails').textContent='Cargando datos y partidas…';
+  try{
+   const d=await adminAction({action:'get_user',userId:id});
+   const u=d.user,p=d.profile||{},st=d.stats||{};
+   const online=p.last_seen&&Date.now()-new Date(p.last_seen).getTime()<90000;
+   el('playerTitle').textContent=(p.username||'Jugador')+' · Ficha completa';
+   const info=[
+    ['Correo interno',u.email||'—'],['ID',u.id],['Se unió',date(u.created_at)],
+    ['Último inicio de sesión',date(u.last_sign_in_at)],['Última actividad',date(p.last_seen)+' ('+ago(p.last_seen)+')'],
+    ['Estado',online?'Conectado':'Desconectado'],['Rol',p.role||'player'],['Confirmó cuenta',u.email_confirmed_at?'Sí':'No'],
+    ['Nivel actual',p.current_piece?(p.current_piece+' · '+(p.current_level||'?')):'Sin dato'],
+    ['Dificultad actual',p.current_diff||'—'],['Bloqueado',p.is_banned?'Sí':'No'],
+    ['Cuenta creada',date(p.created_at)]
+   ];
+   const stats=[['Partidas guardadas',st.total||0],['Muertes registradas',st.deaths||0],['Mejor tiempo',st.bestTime==null?'—':fmt(st.bestTime)],['Piezas jugadas',(st.pieces||[]).join(', ')||'—'],['Nivel más alto',st.maxLevel||0]];
+   const detailGrid=arr=>'<div class="detail-grid">'+arr.map(x=>'<div class="detail-item"><b>'+esc(x[0])+'</b><span>'+esc(x[1])+'</span></div>').join('')+'</div>';
+   const actions='<div class="user-actions">'+
+    '<button data-user-action="role">'+(p.role==='admin'?'QUITAR ADMIN':'HACER ADMIN')+'</button>'+
+    '<button data-user-action="ban" class="secondary">'+(p.is_banned?'DESBLOQUEAR':'BLOQUEAR')+'</button>'+
+    '<button data-user-action="edit" class="secondary">EDITAR PERFIL</button>'+
+    '<button data-user-action="message" class="secondary">ENVIAR MENSAJE</button>'+
+    '<button data-user-action="reset" class="secondary">RESTABLECER CONTRASEÑA</button>'+
+    '<button data-user-action="delete" class="danger">ELIMINAR CUENTA</button></div>';
+   const attemptRows=(d.attempts||[]).map(a=>'<tr><td>'+esc(a.piece)+'</td><td>'+a.level+'</td><td>'+esc(a.diff)+'</td><td>'+fmt(a.time_seconds)+'</td><td>'+a.deaths+'</td><td>'+date(a.created_at)+'</td></tr>').join('')||'<tr><td colspan="6">Sin partidas sincronizadas.</td></tr>';
+   const auditRows=(d.audit||[]).map(a=>'<tr><td>'+esc(a.action)+'</td><td>'+date(a.created_at)+'</td><td>'+esc(JSON.stringify(a.details||{}))+'</td></tr>').join('')||'<tr><td colspan="3">Todavía no hay acciones registradas.</td></tr>';
+   el('playerDetails').innerHTML=detailGrid(info)+actions+'<h3>Estadísticas</h3>'+detailGrid(stats)+'<h3>Todas sus partidas ('+(d.attempts||[]).length+')</h3><div class="table-wrap"><table><thead><tr><th>Pieza</th><th>Nivel</th><th>Dificultad</th><th>Tiempo</th><th>Muertes</th><th>Fecha</th></tr></thead><tbody>'+attemptRows+'</tbody></table></div><h3>Historial de acciones administrativas</h3><div class="table-wrap"><table><thead><tr><th>Acción</th><th>Fecha</th><th>Detalles</th></tr></thead><tbody>'+auditRows+'</tbody></table></div>';
+   el('playerDetails').querySelectorAll('[data-user-action]').forEach(b=>b.addEventListener('click',()=>handleUserAction(b.dataset.userAction,p)));
+  }catch(e){el('playerDetails').innerHTML='<p class="error">'+esc(e.message||e)+'</p>'}
+ }
+ async function handleUserAction(action,profile){
+  if(!selectedPlayerId)return;
+  try{
+   if(action==='role'){
+    const role=profile.role==='admin'?'player':'admin';
+    if(!confirm((role==='admin'?'¿Hacer administrador':'¿Quitar permisos de administrador a')+' esta cuenta?'))return;
+    await adminAction({action:'set_role',userId:selectedPlayerId,role});
+   }else if(action==='ban'){
+    const ban=!profile.is_banned;
+    if(!confirm(ban?'¿Bloquear esta cuenta?':'¿Desbloquear esta cuenta?'))return;
+    await adminAction({action:ban?'ban':'unban',userId:selectedPlayerId});
+   }else if(action==='edit'){
+    const username=prompt('Nuevo nombre de usuario:',profile.username||'');
+    if(username===null)return;
+    await adminAction({action:'edit_profile',userId:selectedPlayerId,username});
+   }else if(action==='message'){
+    const message=prompt('Mensaje privado para el jugador (máximo 2000 caracteres):');
+    if(message===null||!message.trim())return;
+    await adminAction({action:'send_message',userId:selectedPlayerId,message});
+   }else if(action==='reset'){
+    if(!confirm('Generar un enlace seguro para restablecer la contraseña de esta cuenta?'))return;
+    const r=await adminAction({action:'reset_password',userId:selectedPlayerId});
+    if(r.action_link){
+     const w=window.open('','_blank');if(w){w.document.write('<p>Enlace de restablecimiento:</p><a href="'+esc(r.action_link)+'">Cambiar contraseña</a>');}
+     else alert('Enlace generado: '+r.action_link);
+    }else alert('No se pudo generar el enlace.');
+   }else if(action==='delete'){
+    if(!confirm('Esta acción eliminará la cuenta y sus partidas. ¿Continuar?'))return;
+    if(prompt('Escribe ELIMINAR para confirmar:')!=='ELIMINAR')return;
+    await adminAction({action:'delete_user',userId:selectedPlayerId});
+    el('playerPanel').classList.add('hidden');
+   }
+   await refresh();
+   if(action!=='delete'&&selectedPlayerId)await showPlayer(selectedPlayerId);
+   msg('Acción completada.');
+  }catch(e){msg(e.message||String(e),true)}
  }
  function clearEntry(){el('entryId').value='';el('version').value='';el('entryDate').value=new Date().toISOString().slice(0,10);el('entryContent').value=''}
  function renderProgress(rows){
@@ -105,6 +186,7 @@ main{width:min(1180px,94vw);margin:38px auto 70px}.brand{letter-spacing:.18em;co
  el('loginBtn').onclick=enter;el('password').addEventListener('keydown',e=>{if(e.key==='Enter')enter()});
  el('refreshBtn').onclick=refresh;el('logoutBtn').onclick=async()=>{await client.auth.signOut();app.classList.add('hidden');login.classList.remove('hidden')};
  el('closePlayer').onclick=()=>el('playerPanel').classList.add('hidden');
+ setInterval(()=>{if(!app.classList.contains('hidden'))refresh().catch(e=>msg(e.message,true))},30000);
  el('clearEntry').onclick=clearEntry;
  el('saveEntry').onclick=async()=>{
   const id=el('entryId').value, version=el('version').value.trim(), entry_date=el('entryDate').value, content=el('entryContent').value.trim();
