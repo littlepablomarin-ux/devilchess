@@ -16,7 +16,7 @@ main{width:min(1180px,94vw);margin:38px auto 70px}.brand{letter-spacing:.18em;co
 <div id="login" class="panel login">
  <div class="brand">DEVIL CHESS / CONTROL ROOM</div><h1>ADMIN</h1>
  <p>Acceso privado para gestionar el juego y consultar estadísticas.</p>
- <label>Correo de administrador<input id="email" type="email" autocomplete="username"></label>
+ <label>Nombre de usuario<input id="email" type="text" autocomplete="username"></label>
  <label>Contraseña<input id="password" type="password" autocomplete="current-password"></label>
  <button id="loginBtn">ENTRAR</button><p id="loginMsg" class="error"></p>
 </div>
@@ -56,7 +56,7 @@ main{width:min(1180px,94vw);margin:38px auto 70px}.brand{letter-spacing:.18em;co
  }
  async function enter(){
   el('loginMsg').textContent='';
-  const {error}=await client.auth.signInWithPassword({email:el('email').value.trim(),password:el('password').value});
+  const username=el('email').value.trim();const bytes=new TextEncoder().encode(username.toLowerCase());const alias='u-'+Array.from(bytes,b=>b.toString(16).padStart(2,'0')).join('')+'@players.devilchess.app';\n  const {error}=await client.auth.signInWithPassword({email:alias,password:el('password').value});
   if(error){el('loginMsg').textContent=error.message;return}
   if(!await adminCheck())return;
   login.classList.add('hidden');app.classList.remove('hidden');await refresh();
