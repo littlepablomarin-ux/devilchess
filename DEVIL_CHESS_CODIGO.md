@@ -1,13 +1,15 @@
-# DEVIL CHESS — Código completo actualizado (v2.0 · panel recuperado)
+# DEVIL CHESS — Código completo actualizado (v2.0 · panel admin recuperado)
 
-Versión anterior al alfil, con el panel de administración reconectado.
+Versión anterior al alfil, con panel de administración y acceso desde la D del título.
 
-- **Piezas jugables:** peón y caballo; no incluye el motor del alfil.
-- **Cuentas:** registro e inicio de sesión con Supabase; las cuentas locales antiguas siguen pudiendo entrar sin sincronización.
-- **Partidas:** los intentos completados se sincronizan con Supabase y aparecen en el panel cuando se usa una cuenta en la nube.
-- **Dashboard:** estadísticas de usuarios, actividad, intentos y edición del progreso.
-- **Progreso:** se carga desde `progress_entries` cuando hay conexión.
-- **Compatibilidad:** se conservan los motores, niveles y controles de la versión v2.0.
+- **Piezas jugables:** peón y caballo; el motor del alfil no está incluido.
+- **Acceso admin:** pulsar o enfocar la D del título y pulsar Enter/Espacio abre `admin.html`.
+- **Administrador:** cuenta `PMS`, con rol `admin` en Supabase. Se accede con `ADMIN_DC_PMS` y la contraseña privada de esa cuenta.
+- **Seguridad:** las contraseñas no se guardan ni se muestran en el HTML; Supabase valida el acceso.
+- **Dashboard:** estadísticas de usuarios, actividad, intentos, historial por jugador y edición del progreso.
+- **Cuentas:** registro e inicio de sesión con Supabase; las cuentas locales antiguas pueden seguir entrando sin sincronización.
+- **Partidas:** los intentos completados se sincronizan cuando se usa una cuenta en la nube.
+- **Progreso:** se carga desde `progress_entries` y se puede editar desde el panel.
 
 ```html
 <!DOCTYPE html>
@@ -773,6 +775,14 @@ function authStart(m) {
   showScreen('authform');
 }
 function openAdminLogin() { window.location.href = 'admin.html'; }
+document.querySelectorAll('.admin-secret').forEach(el => {
+  el.addEventListener('keydown', event => {
+    if (event.key === 'Enter' || event.key === ' ') {
+      event.preventDefault();
+      openAdminLogin();
+    }
+  });
+});
 function cloudEmail(name) {
   const bytes = new TextEncoder().encode(name.toLowerCase());
   const local = Array.from(bytes, b => b.toString(16).padStart(2, '0')).join('');
