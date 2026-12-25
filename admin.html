@@ -30,9 +30,23 @@ main{width:min(1180px,94vw);margin:38px auto 70px}.brand{letter-spacing:.18em;co
   <div class="stat"><strong id="attemptCount">—</strong><span>Intentos guardados</span></div>
   <div class="stat"><strong id="progressCount">—</strong><span>Entradas de progreso</span></div>
  </div>
+ <div class="actions" style="flex-wrap:wrap;margin:14px 0">
+  <button class="secondary" id="showUsersTab">JUGADORES</button>
+  <button class="secondary" id="showRankingTab">RANKING MUNDIAL</button>
+  <button class="secondary" id="showProgressTab">PROGRESO</button>
+ </div>
+ <section id="adminRankingPanel" class="panel hidden">
+  <h2>Ranking mundial</h2><p class="small">Elige ficha, dificultad y nivel. Pulsa cualquier jugador para abrir su ficha.</p>
+  <div class="cols">
+   <label>Ficha<select id="adminRankPiece"><option value="peon">Peón</option><option value="caballo">Caballo</option></select></label>
+   <label>Dificultad<select id="adminRankDiff"><option value="easy">Fácil</option><option value="normal" selected>Normal</option><option value="hard">Difícil</option></select></label>
+   <label>Nivel<select id="adminRankLevel"><option>1</option><option>2</option><option>3</option><option>4</option><option>5</option><option>6</option><option>7</option><option>8</option><option>9</option><option>10</option></select></label>
+  </div>
+  <div class="cols"><div><h3>Mejores tiempos</h3><div id="adminRankTimes" class="table-wrap"></div></div><div><h3>Menos muertes</h3><div id="adminRankDeaths" class="table-wrap"></div></div></div>
+ </section>
  <section id="createAdminPanel" class="panel hidden"><h2>Asignar administrador a una cuenta existente</h2><p class="small">Escribe el usuario de un jugador que ya esté registrado. No se crea una cuenta nueva ni se pierde su progreso.</p><div class="cols"><label>Usuario al que hacer administrador<input id="newAdminUser" autocomplete="off" placeholder="Ej. PABLO"></label><label>Contraseña para el dashboard<input id="newAdminPass" type="password" autocomplete="new-password" placeholder="Mínimo 8 caracteres"></label></div><label>Tipo de administrador<select id="newAdminRole"><option value="admin">ADMIN · Solo consulta</option><option value="central_admin">ADMIN CENTRAL · Gestión completa</option><option value="privileged">PRIVILEGIADO · Puede saltar niveles, sin dashboard</option></select></label><div class="actions"><button id="createAdminBtn">ASIGNAR RANGO</button><button type="button" class="secondary" id="cancelAdminAssign">CANCELAR</button></div><p id="createAdminMsg" class="small"></p></section><section id="economyAdminPanel" class="panel hidden"><h2>Economía y tienda</h2><p class="small">Cambia los precios globales. Los cambios se aplican a las compras nuevas; los cosméticos que ya posee cada jugador no se cobran de nuevo.</p><div id="cosmeticPriceList"></div></section><section id="usersPanel" class="panel"><h2>Jugadores</h2><p class="small">Pulsa una cuenta para abrir su ficha completa. El estado conectado se calcula con la última señal del juego (aprox. 90 segundos).</p><div class="table-wrap"><table><thead><tr><th>Usuario</th><th>Se unió</th><th>Última actividad</th><th>En qué nivel</th><th>Intentos</th><th>Devils</th></tr></thead><tbody id="usersBody"><tr><td colspan="5">Cargando…</td></tr></tbody></table></div></section>
  <section id="playerPanel" class="panel hidden"><div class="top"><h2 id="playerTitle">Cuenta</h2><button class="secondary" id="closePlayer">CERRAR</button></div><div id="playerDetails">Cargando cuenta…</div></section>
- <section id="progressAdminPanel" class="panel"><h2>Progreso del juego</h2><div id="progressEditor"><p class="small">Estas entradas se publican en el menú Progreso cuando el juego esté conectado a Supabase.</p><input id="entryId" type="hidden"><div class="cols"><label>Versión<input id="version" placeholder="2.2"></label><label>Fecha<input id="entryDate" type="date"></label></div><label>Descripción<textarea id="entryContent" placeholder="Describe el cambio…"></textarea></label><div class="actions"><button id="saveEntry">GUARDAR ENTRADA</button><button class="secondary" id="clearEntry">LIMPIAR</button></div></div><div id="progressList"></div></section>
+ <section id="progressAdminPanel" class="panel hidden"><h2>Progreso del juego</h2><div id="progressEditor"><p class="small">Estas entradas se publican en el menú Progreso cuando el juego esté conectado a Supabase.</p><input id="entryId" type="hidden"><div class="cols"><label>Versión<input id="version" placeholder="2.2"></label><label>Fecha<input id="entryDate" type="date"></label></div><label>Descripción<textarea id="entryContent" placeholder="Describe el cambio…"></textarea></label><div class="actions"><button id="saveEntry">GUARDAR ENTRADA</button><button class="secondary" id="clearEntry">LIMPIAR</button></div></div><div id="progressList"></div></section>
  <p id="status" class="muted small"></p>
 </div>
 </main>
@@ -41,7 +55,7 @@ main{width:min(1180px,94vw);margin:38px auto 70px}.brand{letter-spacing:.18em;co
  const cfg=window.DEVIL_CHESS_SUPABASE||{};
  const ready=cfg.url&&cfg.anonKey&&!cfg.url.includes("PEGA_AQUI")&&!cfg.anonKey.includes("PEGA_AQUI")&&window.supabase;
  const login=document.getElementById('login'), app=document.getElementById('app');
- let client=null, profiles=[], attempts=[], adminCosmetics=[];
+ let client=null, profiles=[], adminCosmetics=[];
  const el=id=>document.getElementById(id);
  const msg=(s,bad=false)=>{el('status').textContent=s;el('status').className=bad?'error small':'muted small'};
  const date=v=>v?new Date(v).toLocaleString('es-ES'):'—';
@@ -88,19 +102,40 @@ main{width:min(1180px,94vw);margin:38px auto 70px}.brand{letter-spacing:.18em;co
   el('createAdminPanel').classList.toggle('hidden',!central);
   el('progressEditor').classList.toggle('hidden',!central);
   el('economyAdminPanel').classList.toggle('hidden',!central);
-  const [p,a,g]=await Promise.all([
+  const [p,g]=await Promise.all([
    adminAction({action:'list_users'}),
-   client.from('attempts').select('id,user_id,piece,diff,level,time_seconds,deaths,created_at').order('created_at',{ascending:false}).limit(10000),
    client.from('progress_entries').select('*').order('sort_order').order('entry_date')
   ]);
-  if(a.error||g.error){msg([a.error?.message,g.error?.message].filter(Boolean).join(' · '),true);return}
-  profiles=p.users||[];attempts=a.data||[];
+  if(g.error){msg(g.error.message,true);return}
+  profiles=p.users||[];
   el('userCount').textContent=profiles.length;
   const week=Date.now()-7*86400000;
   el('activeCount').textContent=profiles.filter(x=>x.last_seen&&new Date(x.last_seen).getTime()>week).length;
-  el('attemptCount').textContent=attempts.length;
+  el('attemptCount').textContent=profiles.reduce((n,x)=>n+Number(x.attempts||0),0);
   el('progressCount').textContent=(g.data||[]).length;
   renderUsers();renderProgress(g.data||[]);if(central)await renderCosmeticPrices();msg(central?'Datos actualizados.':'Modo ADMIN: toda la información en solo lectura.');
+ }
+
+ async function renderAdminRanking(){
+  const piece=el('adminRankPiece').value,diff=piece==='peon'?el('adminRankDiff').value:'-',level=Number(el('adminRankLevel').value);
+  el('adminRankDiff').disabled=piece==='caballo';
+  const [times,deaths]=await Promise.all([
+   client.from('world_records').select('user_id,username,best_time,time_at').eq('piece',piece).eq('diff',diff).eq('level',level).order('best_time',{ascending:true}).limit(10),
+   client.from('world_records').select('user_id,username,least_deaths,deaths_at').eq('piece',piece).eq('diff',diff).eq('level',level).order('least_deaths',{ascending:true}).limit(10)
+  ]);
+  const render=(target,result,kind)=>{if(result.error){el(target).textContent=result.error.message;return;}
+   const rows=result.data||[];
+   el(target).innerHTML='<table><thead><tr><th>#</th><th>Jugador</th><th>Resultado</th><th>Fecha</th></tr></thead><tbody>'+(rows.map((r,i)=>'<tr><td>'+(i+1)+'</td><td><button class="link-player" data-player-id="'+esc(r.user_id)+'">'+esc(r.username)+'</button></td><td>'+(kind==='time'?Number(r.best_time).toFixed(1)+' s':Number(r.least_deaths)+' muertes')+'</td><td>'+date(kind==='time'?r.time_at:r.deaths_at)+'</td></tr>').join('')||'<tr><td colspan="4">Sin registros.</td></tr>')+'</tbody></table>';
+   el(target).querySelectorAll('[data-player-id]').forEach(b=>b.onclick=async()=>{await showPlayer(b.dataset.playerId);el('playerPanel').scrollIntoView({behavior:'smooth',block:'start'});});
+  };
+  render('adminRankTimes',times,'time');render('adminRankDeaths',deaths,'deaths');
+ }
+ function showDashboardTab(which){
+  el('usersPanel').classList.toggle('hidden',which!=='users');
+  el('playerPanel').classList.add('hidden');
+  el('adminRankingPanel').classList.toggle('hidden',which!=='ranking');
+  el('progressAdminPanel').classList.toggle('hidden',which!=='progress');
+  if(which==='ranking')renderAdminRanking().catch(e=>msg(e.message,true));
  }
 
  let selectedPlayerId=null;
@@ -133,7 +168,7 @@ main{width:min(1180px,94vw);margin:38px auto 70px}.brand{letter-spacing:.18em;co
  }
  function renderUsers(){
   el('usersBody').innerHTML=profiles.map(u=>{
-   const n=attempts.filter(a=>a.user_id===u.id).length;
+   const n=Number(u.attempts||0);
    const level=u.current_piece?(u.current_piece.toUpperCase()+' · '+(u.current_level||'?')):'Sin actividad registrada';
    const online=u.last_seen&&Date.now()-new Date(u.last_seen).getTime()<90000;
    return '<tr data-id="'+esc(u.id)+'"><td><b>'+esc(u.username)+'</b> '+(u.role==='admin'?'<span class="tag">ADMIN</span>':'')+(u.is_banned?'<span class="tag">BLOQUEADO</span>':'')+'<br><span class="muted small">'+esc(u.email||'')+'</span></td><td>'+date(u.created_at)+'</td><td><span class="'+(online?'online':'offline')+'">'+(online?'● Conectado':'● Desconectado')+'</span><br><span class="muted small">'+ago(u.last_seen)+'</span></td><td>'+esc(level)+'</td><td>'+n+'</td><td>'+Number(u.devils||0)+'</td></tr>';
@@ -155,7 +190,7 @@ main{width:min(1180px,94vw);margin:38px auto 70px}.brand{letter-spacing:.18em;co
     ['Último inicio de sesión',date(u.last_sign_in_at)],['Última actividad',date(p.last_seen)+' ('+ago(p.last_seen)+')'],
     ['Estado',online?'Conectado':'Desconectado'],['Rol',p.role||'player'],['Confirmó cuenta',u.email_confirmed_at?'Sí':'No'],
     ['Nivel actual',p.current_piece?(p.current_piece+' · '+(p.current_level||'?')):'Sin dato'],
-    ['Dificultad actual',p.current_diff||'—'],['Devils',p.devils||0],['Cosméticos',((p.owned_cosmetics||[]).length)+' desbloqueados'],['Bloqueado',p.is_banned?'Sí':'No'],['Contraseña','No se puede consultar; usa el enlace seguro de recuperación'],
+    ['Dificultad actual',p.current_diff||'—'],['Devils',p.devils||0],['Skin equipada',p.equipped_skin||'Predeterminada'],['Fondo equipado',p.equipped_background||'Predeterminado'],['Cosméticos',((p.owned_cosmetics||[]).length)+' desbloqueados'],['Bloqueado',p.is_banned?'Sí':'No'],['Contraseña','No se puede consultar; usa el enlace seguro de recuperación'],
     ['Cuenta creada',date(p.created_at)]
    ];
    const stats=[['Devils',p.devils||0],['Partidas guardadas',st.total||0],['Muertes registradas',st.deaths||0],['Mejor tiempo',st.bestTime==null?'—':fmt(st.bestTime)],['Piezas jugadas',(st.pieces||[]).join(', ')||'—'],['Nivel más alto',st.maxLevel||0]];
@@ -169,7 +204,7 @@ main{width:min(1180px,94vw);margin:38px auto 70px}.brand{letter-spacing:.18em;co
     '<button data-user-action="delete" class="danger">ELIMINAR CUENTA</button></div>':'<p class="muted small">Vista de solo lectura: no tienes permisos para modificar cuentas.</p>';
    const economyControls=window.DEVIL_CHESS_ADMIN_ROLE==='central_admin'?'<section class="panel" style="margin:14px 0"><h3>Economía y cosméticos</h3><label>Devils que tendrá esta cuenta<input id="playerDevilsAmount" type="number" min="0" max="1000000000" step="1" value="'+Number(p.devils||0)+'"></label><button id="savePlayerDevils">FIJAR DEVILS</button><div class="cols" style="margin-top:12px"><label>Cosmético<select id="playerCosmeticSelect">'+adminCosmetics.map(c=>'<option value="'+esc(c.id)+'">'+esc(c.name)+' · '+esc(c.kind==='skin'?'Skin':'Fondo')+'</option>').join('')+'</select></label><div class="actions" style="align-items:end"><button id="grantPlayerCosmetic">REGALAR</button><button id="revokePlayerCosmetic" class="danger">RETIRAR</button></div></div></section>':'';
    const attemptRows=(d.attempts||[]).map(a=>'<tr><td>'+esc(a.piece)+'</td><td>'+a.level+'</td><td>'+esc(a.diff)+'</td><td>'+fmt(a.time_seconds)+'</td><td>'+a.deaths+'</td><td>'+date(a.created_at)+'</td></tr>').join('')||'<tr><td colspan="6">Sin partidas sincronizadas.</td></tr>';
-   const messageRows=(d.messages||[]).map(m=>'<tr><td>'+(m.sent_by?'ADMIN':'JUGADOR')+'</td><td>'+date(m.created_at)+'</td><td>'+esc(m.message)+'</td></tr>').join('')||'<tr><td colspan="3">Sin mensajes.</td></tr>';
+   const messageRows=(d.messages||[]).map(m=>'<tr><td>'+(m.sent_by?esc(m.author_name||'ADMINISTRADOR'):'JUGADOR')+'</td><td>'+date(m.created_at)+'</td><td>'+esc(m.message)+'</td></tr>').join('')||'<tr><td colspan="3">Sin mensajes.</td></tr>';
    const replyComposer=window.DEVIL_CHESS_ADMIN_ROLE==='central_admin'?'<div style="display:grid;gap:8px;margin:12px 0"><textarea id="adminReplyInput" rows="3" maxlength="2000" placeholder="Escribe tu respuesta..." style="width:100%;padding:10px;background:#111;color:#fff;border:1px solid #444;border-radius:8px"></textarea><button class="btn" id="sendAdminReply" type="button">RESPONDER AL JUGADOR</button></div>':'<p class="muted small">Solo ADMIN CENTRAL puede responder a jugadores.</p>';
    const auditRows=(d.audit||[]).map(a=>'<tr><td>'+esc(a.action)+'</td><td>'+date(a.created_at)+'</td><td>'+esc(JSON.stringify(a.details||{}))+'</td></tr>').join('')||'<tr><td colspan="3">Todavía no hay acciones registradas.</td></tr>';
    el('playerDetails').innerHTML=detailGrid(info)+actions+economyControls+'<h3>Estadísticas</h3>'+detailGrid(stats)+'<h3>Todas sus partidas ('+(d.attempts||[]).length+')</h3><div class="table-wrap"><table><thead><tr><th>Pieza</th><th>Nivel</th><th>Dificultad</th><th>Tiempo</th><th>Muertes</th><th>Fecha</th></tr></thead><tbody>'+attemptRows+'</tbody></table></div><h3>Conversación con el jugador</h3><div class="table-wrap"><table><thead><tr><th>Autor</th><th>Fecha</th><th>Mensaje</th></tr></thead><tbody>'+messageRows+'</tbody></table></div>'+replyComposer+'<h3>Historial de acciones administrativas</h3><div class="table-wrap"><table><thead><tr><th>Acción</th><th>Fecha</th><th>Detalles</th></tr></thead><tbody>'+auditRows+'</tbody></table></div>';
@@ -261,14 +296,18 @@ main{width:min(1180px,94vw);margin:38px auto 70px}.brand{letter-spacing:.18em;co
  };
  el('cancelAdminAssign').onclick=()=>{el('createAdminPanel').classList.add('hidden');el('newAdminPass').value='';};
  el('loginBtn').onclick=enter;el('password').addEventListener('keydown',e=>{if(e.key==='Enter')enter()});
- el('refreshBtn').onclick=refresh;el('logoutBtn').onclick=async()=>{
+ el('refreshBtn').onclick=refresh;
+ el('showUsersTab').onclick=()=>showDashboardTab('users');
+ el('showRankingTab').onclick=()=>showDashboardTab('ranking');
+ el('showProgressTab').onclick=()=>showDashboardTab('progress');
+ ['adminRankPiece','adminRankDiff','adminRankLevel'].forEach(id=>el(id).addEventListener('change',()=>renderAdminRanking().catch(e=>msg(e.message,true))));el('logoutBtn').onclick=async()=>{
   app.classList.add('hidden');login.classList.remove('hidden');
   el('password').value='';el('email').value='';el('loginMsg').textContent='Sesión cerrada.';
   try{await client.auth.signOut({scope:'local'});}catch(e){console.warn(e);}
   try{localStorage.removeItem('devil-chess-admin-auth');}catch(e){}
  };
  el('closePlayer').onclick=()=>el('playerPanel').classList.add('hidden');
- setInterval(()=>{if(!app.classList.contains('hidden'))refresh().catch(e=>msg(e.message,true))},30000);
+ // No auto-refresh: avoids repeating dashboard queries every 30 seconds.
  el('clearEntry').onclick=clearEntry;
  el('saveEntry').onclick=async()=>{
   const id=el('entryId').value, version=el('version').value.trim(), entry_date=el('entryDate').value, content=el('entryContent').value.trim();
