@@ -32,7 +32,7 @@ main{width:min(1180px,94vw);margin:38px auto 70px}.brand{letter-spacing:.18em;co
  </div>
  <section id="createAdminPanel" class="panel hidden"><h2>Asignar administrador a una cuenta existente</h2><p class="small">Escribe el usuario de un jugador que ya esté registrado. No se crea una cuenta nueva ni se pierde su progreso.</p><div class="cols"><label>Usuario al que hacer administrador<input id="newAdminUser" autocomplete="off" placeholder="Ej. PABLO"></label><label>Contraseña para el dashboard<input id="newAdminPass" type="password" autocomplete="new-password" placeholder="Mínimo 8 caracteres"></label></div><label>Tipo de administrador<select id="newAdminRole"><option value="admin">ADMIN · Solo consulta</option><option value="central_admin">ADMIN CENTRAL · Gestión completa</option><option value="privileged">PRIVILEGIADO · Puede saltar niveles, sin dashboard</option></select></label><div class="actions"><button id="createAdminBtn">ASIGNAR RANGO</button><button type="button" class="secondary" id="cancelAdminAssign">CANCELAR</button></div><p id="createAdminMsg" class="small"></p></section><section id="usersPanel" class="panel"><h2>Jugadores</h2><p class="small">Pulsa una cuenta para abrir su ficha completa. El estado conectado se calcula con la última señal del juego (aprox. 90 segundos).</p><div class="table-wrap"><table><thead><tr><th>Usuario</th><th>Se unió</th><th>Última actividad</th><th>En qué nivel</th><th>Intentos</th></tr></thead><tbody id="usersBody"><tr><td colspan="5">Cargando…</td></tr></tbody></table></div></section>
  <section id="playerPanel" class="panel hidden"><div class="top"><h2 id="playerTitle">Cuenta</h2><button class="secondary" id="closePlayer">CERRAR</button></div><div id="playerDetails">Cargando cuenta…</div></section>
- <section id="progressAdminPanel" class="panel"><h2>Editar progreso del juego</h2><p class="small">Estas entradas se publican en el menú Progreso cuando el juego esté conectado a Supabase.</p><input id="entryId" type="hidden"><div class="cols"><label>Versión<input id="version" placeholder="2.2"></label><label>Fecha<input id="entryDate" type="date"></label></div><label>Descripción<textarea id="entryContent" placeholder="Describe el cambio…"></textarea></label><div class="actions"><button id="saveEntry">GUARDAR ENTRADA</button><button class="secondary" id="clearEntry">LIMPIAR</button></div><div id="progressList"></div></section>
+ <section id="progressAdminPanel" class="panel"><h2>Progreso del juego</h2><div id="progressEditor"><p class="small">Estas entradas se publican en el menú Progreso cuando el juego esté conectado a Supabase.</p><input id="entryId" type="hidden"><div class="cols"><label>Versión<input id="version" placeholder="2.2"></label><label>Fecha<input id="entryDate" type="date"></label></div><label>Descripción<textarea id="entryContent" placeholder="Describe el cambio…"></textarea></label><div class="actions"><button id="saveEntry">GUARDAR ENTRADA</button><button class="secondary" id="clearEntry">LIMPIAR</button></div></div><div id="progressList"></div></section>
  <p id="status" class="muted small"></p>
 </div>
 </main>
@@ -82,22 +82,11 @@ main{width:min(1180px,94vw);margin:38px auto 70px}.brand{letter-spacing:.18em;co
  }
  async function refresh(){
   msg('Actualizando estadísticas…');
-  if(window.DEVIL_CHESS_ADMIN_ROLE!=='central_admin'){
-   const d=await adminAction({action:'dashboard_stats'});
-   el('userCount').textContent=d.users;
-   el('activeCount').textContent='—';
-   el('attemptCount').textContent=d.attempts;
-   el('progressCount').textContent=d.progress;
-   el('usersPanel').classList.add('hidden');
-   el('playerPanel').classList.add('hidden');
-   el('progressAdminPanel').classList.add('hidden');
-   el('createAdminPanel').classList.add('hidden');
-   msg('Modo ADMIN: dashboard de solo consulta.');
-   return;
-  }
+  const central=window.DEVIL_CHESS_ADMIN_ROLE==='central_admin';
   el('usersPanel').classList.remove('hidden');
   el('progressAdminPanel').classList.remove('hidden');
-  el('createAdminPanel').classList.remove('hidden');
+  el('createAdminPanel').classList.toggle('hidden',!central);
+  el('progressEditor').classList.toggle('hidden',!central);
   const [p,a,g]=await Promise.all([
    adminAction({action:'list_users'}),
    client.from('attempts').select('id,user_id,piece,diff,level,time_seconds,deaths,created_at').order('created_at',{ascending:false}).limit(10000),
@@ -110,7 +99,7 @@ main{width:min(1180px,94vw);margin:38px auto 70px}.brand{letter-spacing:.18em;co
   el('activeCount').textContent=profiles.filter(x=>x.last_seen&&new Date(x.last_seen).getTime()>week).length;
   el('attemptCount').textContent=attempts.length;
   el('progressCount').textContent=(g.data||[]).length;
-  renderUsers();renderProgress(g.data||[]);msg('Datos actualizados.');
+  renderUsers();renderProgress(g.data||[]);msg(central?'Datos actualizados.':'Modo ADMIN: toda la información en solo lectura.');
  }
 
  let selectedPlayerId=null;
@@ -170,13 +159,13 @@ main{width:min(1180px,94vw);margin:38px auto 70px}.brand{letter-spacing:.18em;co
    ];
    const stats=[['Partidas guardadas',st.total||0],['Muertes registradas',st.deaths||0],['Mejor tiempo',st.bestTime==null?'—':fmt(st.bestTime)],['Piezas jugadas',(st.pieces||[]).join(', ')||'—'],['Nivel más alto',st.maxLevel||0]];
    const detailGrid=arr=>'<div class="detail-grid">'+arr.map(x=>'<div class="detail-item"><b>'+esc(x[0])+'</b><span>'+esc(x[1])+'</span></div>').join('')+'</div>';
-   const actions='<div class="user-actions">'+
+   const actions=window.DEVIL_CHESS_ADMIN_ROLE==='central_admin'?'<div class="user-actions">'+
     '<button data-user-action="role">'+(p.role==='admin'?'QUITAR ADMIN':(p.role==='central_admin'?'QUITAR ADMIN CENTRAL':'HACER ADMIN'))+'</button>'+
     '<button data-user-action="ban" class="secondary">'+(p.is_banned?'DESBLOQUEAR':'BLOQUEAR')+'</button>'+
     '<button data-user-action="edit" class="secondary">EDITAR PERFIL</button>'+
     '<button data-user-action="message" class="secondary">ENVIAR MENSAJE</button>'+
     '<button data-user-action="reset" class="secondary">GENERAR ENLACE DE RECUPERACIÓN</button>'+
-    '<button data-user-action="delete" class="danger">ELIMINAR CUENTA</button></div>';
+    '<button data-user-action="delete" class="danger">ELIMINAR CUENTA</button></div>':'<p class="muted small">Vista de solo lectura: no tienes permisos para modificar cuentas.</p>';
    const attemptRows=(d.attempts||[]).map(a=>'<tr><td>'+esc(a.piece)+'</td><td>'+a.level+'</td><td>'+esc(a.diff)+'</td><td>'+fmt(a.time_seconds)+'</td><td>'+a.deaths+'</td><td>'+date(a.created_at)+'</td></tr>').join('')||'<tr><td colspan="6">Sin partidas sincronizadas.</td></tr>';
    const auditRows=(d.audit||[]).map(a=>'<tr><td>'+esc(a.action)+'</td><td>'+date(a.created_at)+'</td><td>'+esc(JSON.stringify(a.details||{}))+'</td></tr>').join('')||'<tr><td colspan="3">Todavía no hay acciones registradas.</td></tr>';
    el('playerDetails').innerHTML=detailGrid(info)+actions+'<h3>Estadísticas</h3>'+detailGrid(stats)+'<h3>Todas sus partidas ('+(d.attempts||[]).length+')</h3><div class="table-wrap"><table><thead><tr><th>Pieza</th><th>Nivel</th><th>Dificultad</th><th>Tiempo</th><th>Muertes</th><th>Fecha</th></tr></thead><tbody>'+attemptRows+'</tbody></table></div><h3>Historial de acciones administrativas</h3><div class="table-wrap"><table><thead><tr><th>Acción</th><th>Fecha</th><th>Detalles</th></tr></thead><tbody>'+auditRows+'</tbody></table></div>';
@@ -226,9 +215,12 @@ main{width:min(1180px,94vw);margin:38px auto 70px}.brand{letter-spacing:.18em;co
  }
  function clearEntry(){el('entryId').value='';el('version').value='';el('entryDate').value=new Date().toISOString().slice(0,10);el('entryContent').value=''}
  function renderProgress(rows){
-  el('progressList').innerHTML=rows.map(r=>'<div class="entry"><div><b>'+esc(r.version)+'</b> · '+esc(r.entry_date)+'<p>'+esc(r.content)+'</p></div><div class="actions"><button class="secondary" data-edit="'+r.id+'">EDITAR</button><button class="danger" data-delete="'+r.id+'">BORRAR</button></div></div>').join('')||'<p class="muted">Aún no hay entradas.</p>';
-  el('progressList').querySelectorAll('[data-edit]').forEach(b=>b.onclick=()=>{const r=rows.find(x=>x.id===b.dataset.edit);el('entryId').value=r.id;el('version').value=r.version;el('entryDate').value=r.entry_date;el('entryContent').value=r.content;window.scrollTo({top:document.body.scrollHeight,behavior:'smooth'})});
-  el('progressList').querySelectorAll('[data-delete]').forEach(b=>b.onclick=async()=>{if(!confirm('¿Borrar esta entrada?'))return;const {error}=await client.from('progress_entries').delete().eq('id',b.dataset.delete);if(error)msg(error.message,true);else await refresh()});
+  const central=window.DEVIL_CHESS_ADMIN_ROLE==='central_admin';
+  el('progressList').innerHTML=rows.map(r=>'<div class="entry"><div><b>'+esc(r.version)+'</b> · '+esc(r.entry_date)+'<p>'+esc(r.content)+'</p></div>'+(central?'<div class="actions"><button class="secondary" data-edit="'+r.id+'">EDITAR</button><button class="danger" data-delete="'+r.id+'">BORRAR</button></div>':'')+'</div>').join('')||'<p class="muted">Aún no hay entradas.</p>';
+  if(central){
+   el('progressList').querySelectorAll('[data-edit]').forEach(b=>b.onclick=()=>{const r=rows.find(x=>x.id===b.dataset.edit);el('entryId').value=r.id;el('version').value=r.version;el('entryDate').value=r.entry_date;el('entryContent').value=r.content;window.scrollTo({top:document.body.scrollHeight,behavior:'smooth'})});
+   el('progressList').querySelectorAll('[data-delete]').forEach(b=>b.onclick=async()=>{if(!confirm('¿Borrar esta entrada?'))return;const {error}=await client.from('progress_entries').delete().eq('id',b.dataset.delete);if(error)msg(error.message,true);else await refresh()});
+  }
  }
  const updateAdminCredentialField=()=>{
   const privileged=el('newAdminRole').value==='privileged';
