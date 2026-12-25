@@ -56,7 +56,8 @@ main{width:min(1180px,94vw);margin:38px auto 70px}.brand{letter-spacing:.18em;co
  }
  async function enter(){
   el('loginMsg').textContent='';
-  const username=el('email').value.trim();const bytes=new TextEncoder().encode(username.toLowerCase());const alias='u-'+Array.from(bytes,b=>b.toString(16).padStart(2,'0')).join('')+'@players.devilchess.app';\n  const {error}=await client.auth.signInWithPassword({email:alias,password:el('password').value});
+  const username=el('email').value.trim();const bytes=new TextEncoder().encode(username.toLowerCase());const alias='u-'+Array.from(bytes,b=>b.toString(16).padStart(2,'0')).join('')+'@players.devilchess.app';
+  const {error}=await client.auth.signInWithPassword({email:alias,password:el('password').value});
   if(error){el('loginMsg').textContent=error.message;return}
   if(!await adminCheck())return;
   login.classList.add('hidden');app.classList.remove('hidden');await refresh();
