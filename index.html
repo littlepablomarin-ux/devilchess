@@ -548,7 +548,7 @@ async function authSubmit() {
   const pass = document.getElementById('auth-pass').value;
   const adminCode = document.getElementById('auth-admin-code').value.trim();
   const name = normName(raw);
-  if (name.length < 2 || name.length > 16) return authFail('El nombre debe tener entre 2 y 16 caracteres.');
+  if (!/^[a-zA-Z0-9_-]{2,16}$/.test(name)) return authFail('Usa 2–16 caracteres: letras, números, guion o guion bajo.');
   if (pass.length < 8) return authFail('La contraseña necesita al menos 8 caracteres.');
   const key = name.toLowerCase(), email = cloudEmail(name);
   const legacy = users[key];
