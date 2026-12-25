@@ -1057,7 +1057,7 @@ function recordLevel() {
       const candidates=[];
       if(data?.time_updated&&Number(data.time_rank)<=10)candidates.push({rank:Number(data.time_rank),what:'tiempo'});
       if(data?.deaths_updated&&Number(data.deaths_rank)<=10)candidates.push({rank:Number(data.deaths_rank),what:'muertes'});
-      if(candidates.length){candidates.sort((a,b)=>a.rank-b.rank);const best=candidates[0];alert('ADMINISTRADOR: Estas en el top '+best.rank+' del nivel '+levelNo+' del '+(piece==='peon'?'peón':'caballo')+' ('+best.what+').');}
+      if(candidates.length){candidates.sort((a,b)=>a.rank-b.rank);const best=candidates[0];dcToast('Estas en el top '+best.rank+' del nivel '+levelNo+' del '+(piece==='peon'?'peón':'caballo')+' ('+best.what+').');}
     });
   }
 }
