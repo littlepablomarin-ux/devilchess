@@ -120,7 +120,10 @@ main{width:min(1180px,94vw);margin:38px auto 70px}.brand{letter-spacing:.18em;co
    let detail='';
    try{
     const context=error.context;
-    if(context && typeof context.json==='function'){
+    if(context && typeof context.clone==='function'){
+     const body=await context.clone().json();
+     detail=body?.error||body?.message||JSON.stringify(body);
+    }else if(context && typeof context.json==='function'){
      const body=await context.json();
      detail=body?.error||body?.message||JSON.stringify(body);
     }
