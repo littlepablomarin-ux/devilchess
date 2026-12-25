@@ -6,7 +6,10 @@ Versión anterior al alfil, con panel de administración y acceso desde la D del
 - **Acceso admin:** pulsar o enfocar la D del título y pulsar Enter/Espacio abre `admin.html`.
 - **Administrador:** cuenta `PMS`, con rol `admin` en Supabase. Se accede con `ADMIN_DC_PMS` y la contraseña privada de esa cuenta.
 - **Seguridad:** las contraseñas no se guardan ni se muestran en el HTML; Supabase valida el acceso.
-- **Dashboard:** estadísticas de usuarios, actividad, intentos, historial por jugador y edición del progreso.
+- **Dashboard:** estadísticas, lista de cuentas y ficha individual con todas las partidas, datos de registro, correo interno, última actividad y estado conectado/desconectado.
+- **Gestión de cuentas:** cambiar rol, bloquear/desbloquear, editar perfil, enviar mensajes internos, generar enlace de recuperación y eliminar cuentas.
+- **Seguridad:** acciones administrativas mediante Edge Function protegida; la contraseña nunca se puede consultar. Los bloqueos se comprueban también durante una sesión activa.
+- **Actividad:** presencia actualizada periódicamente, bandeja de mensajes y registro de acciones administrativas.
 - **Cuentas:** registro e inicio de sesión con Supabase; las cuentas locales antiguas pueden seguir entrando sin sincronización.
 - **Partidas:** los intentos completados se sincronizan cuando se usa una cuenta en la nube.
 - **Progreso:** se carga desde `progress_entries` y se puede editar desde el panel.
@@ -793,10 +796,62 @@ const dcConfig = window.DEVIL_CHESS_SUPABASE || {};
 const dcSupabase = window.supabase && dcConfig.url && dcConfig.anonKey
   ? window.supabase.createClient(dcConfig.url, dcConfig.anonKey) : null;
 
+
+let dcPresenceTimer=null, dcMessageTimer=null, dcMessageIds=new Set();
+function dcToast(message){
+  let box=document.getElementById('dc-admin-message');
+  if(!box){
+    box=document.createElement('div');box.id='dc-admin-message';
+    box.style.cssText='position:fixed;z-index:99999;right:18px;top:18px;max-width:min(390px,90vw);background:#14243a;border:1px solid #61c7ff;border-radius:12px;padding:14px 16px;color:#f4f7ff;box-shadow:0 12px 35px #0008;font:14px/1.5 system-ui;display:none';
+    document.body.appendChild(box);
+  }
+  box.textContent='MENSAJE DE ADMINISTRACIÓN: '+message;
+  box.style.display='block';
+  clearTimeout(box._hideTimer);box._hideTimer=setTimeout(()=>box.style.display='none',12000);
+}
+async function touchPresence(){
+  if(!dcSupabase||!dcAuthUserId)return;
+  const {data:profile,error}=await dcSupabase.from('profiles').select('is_banned').eq('id',dcAuthUserId).single();
+  if(error)return;
+  if(profile?.is_banned){
+    if(dcPresenceTimer)clearInterval(dcPresenceTimer);
+    if(dcMessageTimer)clearInterval(dcMessageTimer);
+    await dcSupabase.auth.signOut();
+    dcAuthUserId=null;playerName='';store('dc-name','');
+    dcToast('Tu cuenta ha sido bloqueada por un administrador.');
+    showScreen('name');
+    return;
+  }
+  const now=new Date().toISOString();
+  await dcSupabase.from('profiles').update({last_seen:now,updated_at:now}).eq('id',dcAuthUserId);
+}
+async function pollPlayerMessages(){
+  if(!dcSupabase||!dcAuthUserId)return;
+  const {data,error}=await dcSupabase.from('player_messages')
+    .select('id,message,created_at').eq('user_id',dcAuthUserId).is('read_at',null)
+    .order('created_at',{ascending:true}).limit(20);
+  if(error)return;
+  for(const item of (data||[])){
+    if(dcMessageIds.has(item.id))continue;
+    dcMessageIds.add(item.id);dcToast(item.message);
+    await dcSupabase.from('player_messages').update({read_at:new Date().toISOString()}).eq('id',item.id);
+  }
+}
+function startPlayerServices(){
+  if(!dcSupabase||!dcAuthUserId)return;
+  if(dcPresenceTimer)clearInterval(dcPresenceTimer);
+  if(dcMessageTimer)clearInterval(dcMessageTimer);
+  touchPresence();pollPlayerMessages();
+  dcPresenceTimer=setInterval(()=>{if(document.visibilityState==='visible')touchPresence()},30000);
+  dcMessageTimer=setInterval(pollPlayerMessages,12000);
+  document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'){touchPresence();pollPlayerMessages()}});
+}
+
 async function loadCloudUser(authUser, displayName, migrateLocal) {
   const { data: profile, error: profileError } = await dcSupabase
-    .from('profiles').select('id,username').eq('id', authUser.id).single();
+    .from('profiles').select('id,username,is_banned').eq('id', authUser.id).single();
   if (profileError) throw profileError;
+  if (profile.is_banned) { const blocked = new Error('Esta cuenta está bloqueada por un administrador.'); blocked.code='ACCOUNT_BLOCKED'; throw blocked; }
   dcAuthUserId = authUser.id;
   playerName = profile.username || displayName;
   store('dc-name', playerName);
@@ -830,9 +885,8 @@ async function loadCloudUser(authUser, displayName, migrateLocal) {
   }));
   runs = runs.filter(r => r.name.toLowerCase() !== key).concat(mapped);
   store('dc-runs', JSON.stringify(runs));
-  await dcSupabase.from('profiles').update({
-    last_seen: new Date().toISOString(), updated_at: new Date().toISOString()
-  }).eq('id', authUser.id);
+  await touchPresence();
+  startPlayerServices();
 }
 async function syncCurrentLevel() {
   if (!dcSupabase || !dcAuthUserId) return;
@@ -879,6 +933,7 @@ async function authSubmit() {
       document.getElementById('pass-input').value = '';
       showScreen('menu');
     } catch (e) {
+      if (e.code === 'ACCOUNT_BLOCKED') { await dcSupabase.auth.signOut(); return err(e.message); }
       const localKey = n.toLowerCase(), localAccount = accounts[localKey];
       if (authMode === 'login' && localAccount?.hash && localAccount.hash === hashPass(p)) {
         dcAuthUserId = null;
@@ -913,6 +968,9 @@ async function authSubmit() {
   showScreen('menu');
 }
 async function logout() {
+  if (dcPresenceTimer) clearInterval(dcPresenceTimer);
+  if (dcMessageTimer) clearInterval(dcMessageTimer);
+  dcMessageIds.clear();
   if (dcSupabase) await dcSupabase.auth.signOut();
   dcAuthUserId = null; playerName = ''; store('dc-name', '');
   document.getElementById('menu-player').textContent = '';
@@ -1357,6 +1415,7 @@ async function bootSession() {
       } else showScreen('name');
     } catch (e) {
       console.error('No se pudo recuperar la sesión:',e);
+      if (e.code === 'ACCOUNT_BLOCKED') await dcSupabase.auth.signOut();
       showScreen('name');
     }
   } else {
