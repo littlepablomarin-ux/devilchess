@@ -1,4 +1,4 @@
-# DEVIL CHESS — Código completo actualizado (v2.6 · devils, tienda, chat y controles)
+# DEVIL CHESS — Código completo actualizado (v2.7 · ranking mundial y controles independientes)
 
 - **Cuentas administrativas:** ADMIN CENTRAL puede crear cuentas desde el dashboard con usuario, contraseña inicial y selección entre ADMIN y ADMIN CENTRAL.
 - **ADMIN:** dashboard de solo consulta, sin fichas personales ni acciones de gestión.
@@ -80,13 +80,13 @@ input[type=range] { accent-color:#ff2244; }
 #touch.k #t-right{grid-column:2;grid-row:1}
 #touch.k #t-up{grid-column:6;grid-row:1}
 button.btn.current{background:#ff2244;border-color:#ff2244}
-.admin-secret{cursor:pointer;display:inline-block;user-select:none}.admin-secret:hover{color:#ff667c;text-shadow:0 0 12px rgba(255,102,124,.65)}.chat-log{width:min(620px,92vw);height:min(42vh,360px);overflow:auto;background:#08090d;border:1px solid #34343f;border-radius:10px;padding:12px;text-align:left}.chat-line{padding:9px 11px;margin:7px 0;border-radius:9px;max-width:90%;overflow-wrap:anywhere;white-space:pre-wrap}.chat-line.player{margin-left:auto;background:#25202a;border:1px solid #57404a}.chat-line.admin{margin-right:auto;background:#132638;border:1px solid #315a78}.chat-meta{font-size:.72rem;color:#aaa;margin-bottom:4px}.cosmetic-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:12px;width:min(760px,94vw);margin:1rem 0}.cosmetic-card{background:#14141b;border:1px solid #393944;border-radius:12px;padding:14px;text-align:center}.cosmetic-preview{height:65px;border-radius:8px;margin-bottom:10px;border:1px solid #555}.keybind-row{display:flex;justify-content:space-between;align-items:center;gap:12px;width:min(500px,90vw);padding:8px 0;border-bottom:1px solid #333}.keybind-row button{min-width:120px}.wallet{color:#ffd76b;font-weight:700;margin:4px 0 12px}
+.admin-secret{cursor:pointer;display:inline-block;user-select:none}.admin-secret:hover{color:#ff667c;text-shadow:0 0 12px rgba(255,102,124,.65)}.chat-log{width:min(620px,92vw);height:min(42vh,360px);overflow:auto;background:#08090d;border:1px solid #34343f;border-radius:10px;padding:12px;text-align:left}.chat-line{padding:9px 11px;margin:7px 0;border-radius:9px;max-width:90%;overflow-wrap:anywhere;white-space:pre-wrap}.chat-line.player{margin-left:auto;background:#25202a;border:1px solid #57404a}.chat-line.admin{margin-right:auto;background:#132638;border:1px solid #315a78}.chat-meta{font-size:.72rem;color:#aaa;margin-bottom:4px}.cosmetic-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:12px;width:min(760px,94vw);margin:1rem 0}.cosmetic-card{background:#14141b;border:1px solid #393944;border-radius:12px;padding:14px;text-align:center}.cosmetic-preview{height:65px;border-radius:8px;margin-bottom:10px;border:1px solid #555}.keybind-row{display:flex;justify-content:space-between;align-items:center;gap:12px;width:min(500px,90vw);padding:8px 0;border-bottom:1px solid #333}.keybind-row button{min-width:120px}.wallet{color:#ffd76b;font-weight:700;margin:4px 0 12px}#devil-wallet-hud{position:fixed;top:12px;right:14px;z-index:1000;display:none;background:rgba(18,16,12,.94);border:1px solid #b78b35;color:#ffd76b;border-radius:999px;padding:8px 14px;font-weight:800;box-shadow:0 3px 18px #0008;pointer-events:none}.bind-tabs{display:flex;justify-content:center;gap:8px;flex-wrap:wrap;margin:12px 0}.bind-tabs .current{border-color:#ff667c;color:#ff9baa}
 </style>
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <script src="supabase-config.js"></script>
 </head>
 <body>
-<canvas id="c"></canvas>
+<canvas id="c"></canvas><div id="devil-wallet-hud">0 devils</div>
 <div id="ui">
   <div id="intro" class="screen intro-screen">
     <div class="intro-content">
@@ -146,11 +146,12 @@ button.btn.current{background:#ff2244;border-color:#ff2244}
     <button class="btn" onclick="showScreen('menu')">CONTINUAR</button>
     <button class="btn small" onclick="logout()">CAMBIAR DE USUARIO</button>
   </div>
-  <div id="menu" class="screen">
+  <div id="world-ranking" class="screen"><h2>RANKING MUNDIAL</h2><p id="world-rank-player" style="color:#aaa"></p><div><button class="btn small" id="wr-pawn" onclick="wrPiece('pawn')">♟ PEÓN</button><button class="btn small" id="wr-knight" onclick="wrPiece('knight')">♞ CABALLO</button></div><div id="wr-diffs" style="display:none;margin-top:.5rem"><button class="btn small" id="wr-easy" onclick="wrDiff('easy')">FÁCIL</button><button class="btn small" id="wr-normal" onclick="wrDiff('normal')">NORMAL</button><button class="btn small" id="wr-hard" onclick="wrDiff('hard')">DIFÍCIL</button></div><div id="wr-levels" class="grid" style="display:none"></div><div id="wr-box" style="display:none"><h3 id="wr-title" style="text-align:center;letter-spacing:.1em"></h3><div class="ranks"><div><h3>MEJORES TIEMPOS</h3><ol id="wr-time"></ol></div><div><h3>MENOS MUERTES</h3><ol id="wr-deaths"></ol></div></div></div><p style="color:#888;font-size:.8rem;text-align:center">Los diez mejores registros mundiales de cada nivel. Solo aparecen partidas de cuentas online.</p><button class="btn" onclick="showScreen('menu')">VOLVER</button></div>
+<div id="menu" class="screen">
     <h1><span class="admin-secret" role="button" tabindex="0" aria-label="Acceso de administrador" onclick="openAdminLogin()">D</span>EVIL CHESS</h1>
     <p id="menu-player" style="color:#888;margin-bottom:1rem"></p>
     <button class="btn" onclick="playPawn(1, true)">JUGAR</button>
-    <button class="btn" onclick="showScreen('ranking')">TUS PARTIDAS</button>
+    <button class="btn" onclick="showScreen('ranking')">TUS PARTIDAS</button><button class="btn" onclick="showScreen('world-ranking')">RANKING MUNDIAL</button>
     <button class="btn" onclick="showScreen('select')">SELECCIONAR NIVEL</button>
     <p class="wallet" id="wallet-menu">0 devils</p><button class="btn" onclick="showScreen('controls')">CONTROLES</button><button class="btn" onclick="showScreen('shop')">TIENDA</button><button class="btn" onclick="showScreen('messages')">HABLAR CON ADMIN</button><button class="btn" onclick="showScreen('progress')">PROGRESO</button><button class="btn" onclick="showScreen('settings')">AJUSTES</button>
   </div>
@@ -207,7 +208,7 @@ button.btn.current{background:#ff2244;border-color:#ff2244}
     </div>
     <button class="btn" onclick="showScreen('menu')">VOLVER</button>
   </div>
-  <div id="settings" class="screen"><h2>AJUSTES</h2><div class="settings-row"><span>Sonido</span><input type="range" id="vol" min="0" max="100" value="70" oninput="setVolume(this.value)"></div><div class="settings-row"><label><input type="checkbox" id="mute" onchange="toggleMute(this.checked)"> Silenciar</label></div><h3 style="margin:1rem 0 .4rem">PERSONALIZAR CONTROLES</h3><p style="color:#aaa;text-align:center;max-width:480px">Pulsa un botón y después la tecla que quieras asignar. Las letras A–P para seleccionar peones se mantienen.</p><div id="keybind-list"></div><button class="btn small" onclick="resetControlBinds()">RESTABLECER CONTROLES</button><button class="btn" onclick="showScreen('menu')">VOLVER</button></div>
+  <div id="settings" class="screen"><h2>AJUSTES</h2><div class="settings-row"><span>Sonido</span><input type="range" id="vol" min="0" max="100" value="70" oninput="setVolume(this.value)"></div><div class="settings-row"><label><input type="checkbox" id="mute" onchange="toggleMute(this.checked)"> Silenciar</label></div><h3 style="margin:1rem 0 .4rem">PERSONALIZAR CONTROLES</h3><p style="color:#aaa;text-align:center;max-width:480px">Configura los controles de cada ficha por separado. Pulsa una acción y después la tecla que quieras asignar. A–P siguen seleccionando peones.</p><div class="bind-tabs"><button id="bind-pawn" class="btn small current" onclick="setControlPiece('pawn')">♟ PEÓN</button><button id="bind-knight" class="btn small" onclick="setControlPiece('knight')">♞ CABALLO</button></div><div id="keybind-list"></div><button class="btn small" onclick="resetControlBinds()">RESTABLECER ESTA FICHA</button><button class="btn" onclick="showScreen('menu')">VOLVER</button></div>
 <div id="shop" class="screen"><h2>TIENDA DE COSMÉTICOS</h2><p class="wallet" id="wallet-shop">0 devils</p><p style="color:#aaa;text-align:center">Compra fondos y skins con los devils que consigues superando niveles.</p><div id="shop-content" class="cosmetic-grid"></div><button class="btn" onclick="showScreen('menu')">VOLVER</button></div>
 <div id="messages" class="screen"><h2>HABLAR CON EL ADMINISTRADOR</h2><p style="color:#aaa;text-align:center;max-width:500px">Escribe aquí tus dudas o mensajes. Las respuestas del administrador aparecerán en esta conversación.</p><div id="chat-log" class="chat-log"></div><textarea id="chat-input" rows="3" maxlength="2000" placeholder="Escribe un mensaje..." style="width:min(620px,92vw);margin:10px 0;background:#16161a;color:white;border:1px solid #555;padding:10px"></textarea><button class="btn" onclick="sendChatMessage()">ENVIAR MENSAJE</button><button class="btn small" onclick="showScreen('menu')">VOLVER</button></div>
   <div id="hud" class="hud" style="display:none">
@@ -266,7 +267,7 @@ window.addEventListener('resize', resize); resize();
 function econKey(){return 'dc-economy-'+String(playerName||'guest').toLowerCase();}
 function loadLocalEconomy(){try{const x=JSON.parse(localStorage.getItem(econKey())||'{}');devilBalance=Number(x.devils)||0;ownedCosmetics=x.owned||['background:default','skin:default'];equippedBackground=x.background||'default';equippedSkin=x.skin||'default';}catch(e){devilBalance=0;}}
 function saveLocalEconomy(){store(econKey(),JSON.stringify({devils:devilBalance,owned:ownedCosmetics,background:equippedBackground,skin:equippedSkin}));}
-function refreshEconomyUI(){const t=devilBalance+' devils';['wallet-menu','wallet-shop'].forEach(id=>{const e=document.getElementById(id);if(e)e.textContent=t;});}
+function refreshEconomyUI(){const t=devilBalance+' devils';['wallet-menu','wallet-shop','devil-wallet-hud'].forEach(id=>{const e=document.getElementById(id);if(e)e.textContent=t;});const hud=document.getElementById('devil-wallet-hud');if(hud)hud.style.display=playerName?'block':'none';}
 function backgroundColor(){return ({default:'#0c0c10',ember:'#24100d',frost:'#0c1a2a',void:'#080511'})[equippedBackground]||'#0c0c10';}
 function skinColor(){return ({default:'#f5f2e9',ruby:'#d96b78',ice:'#83c9e8',gold:'#e8c35e'})[equippedSkin]||'#f5f2e9';}
 function skinStroke(){return ({default:'#aaa7a0',ruby:'#7c2638',ice:'#39728d',gold:'#92702d'})[equippedSkin]||'#aaa7a0';}
@@ -277,6 +278,32 @@ async function awardLevelDevils(){if(!playerName||!lvlStat)return;const piece=mo
 function escChat(v){return String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));}
 async function loadChat(){const h=document.getElementById('chat-log');if(!h)return;if(!dcSupabase||!dcAuthUserId){h.innerHTML='<p style="color:#ffb7c1">Inicia sesión con una cuenta online para hablar con el administrador.</p>';return;}const {data,error}=await dcSupabase.from('player_messages').select('id,sent_by,message,created_at,read_at').eq('user_id',dcAuthUserId).order('created_at',{ascending:true}).limit(100);if(error){h.textContent='No se pudo cargar la conversación: '+error.message;return;}h.innerHTML=(data||[]).map(m=>'<div class="chat-line '+(m.sent_by?'admin':'player')+'"><div class="chat-meta">'+(m.sent_by?'ADMINISTRADOR':'TÚ')+' · '+new Date(m.created_at).toLocaleString('es-ES')+'</div>'+escChat(m.message)+'</div>').join('')||'<p style="color:#888">Todavía no hay mensajes. Puedes escribir al administrador aquí.</p>';h.scrollTop=h.scrollHeight;const ids=(data||[]).filter(m=>m.sent_by&&!m.read_at).map(m=>m.id);if(ids.length)await dcSupabase.from('player_messages').update({read_at:new Date().toISOString()}).in('id',ids);}
 async function sendChatMessage(){const e=document.getElementById('chat-input'),message=e.value.trim();if(!message)return;if(!dcSupabase||!dcAuthUserId){alert('Necesitas una cuenta online para enviar mensajes.');return;}const {error}=await dcSupabase.from('player_messages').insert({user_id:dcAuthUserId,sent_by:null,message});if(error){alert('No se pudo enviar: '+error.message);return;}e.value='';await loadChat();}
+
+let wrk={piece:null,diff:null,level:null},wrRequest=0;
+function buildWorldRanking(){wrk={piece:null,diff:null,level:null};renderWorldRanking();}
+function wrPiece(piece){wrk={piece,diff:null,level:null};renderWorldRanking();}
+function wrDiff(diff){wrk={piece:'pawn',diff,level:null};renderWorldRanking();}
+async function renderWorldRanking(){
+ const player=document.getElementById('world-rank-player');if(!player)return;player.textContent='Jugador: '+(playerName||'Invitado');
+ ['pawn','knight'].forEach(p=>document.getElementById('wr-'+p).classList.toggle('current',wrk.piece===p));
+ document.getElementById('wr-diffs').style.display=wrk.piece==='pawn'?'block':'none';
+ ['easy','normal','hard'].forEach(d=>document.getElementById('wr-'+d).classList.toggle('current',wrk.diff===d));
+ const lv=document.getElementById('wr-levels'),showLv=wrk.piece==='knight'||(wrk.piece==='pawn'&&wrk.diff);
+ lv.style.display=showLv?'flex':'none';lv.replaceChildren(...Array.from({length:10},(_,i)=>{const b=document.createElement('button');b.className='level-btn'+(wrk.level===i+1?' current':'');b.textContent=i+1;b.onclick=()=>{wrk.level=i+1;renderWorldRanking();};return b;}));
+ const box=document.getElementById('wr-box'),open=!!(showLv&&wrk.level);box.style.display=open?'block':'none';if(!open)return;
+ document.getElementById('wr-title').textContent=(wrk.piece==='pawn'?'♟ PEÓN · '+DIFF[wrk.diff].name:'♞ CABALLO')+' · NIVEL '+wrk.level;
+ const req=++wrRequest,timeList=document.getElementById('wr-time'),deathList=document.getElementById('wr-deaths');
+ const fill=(el,rows,kind)=>{el.replaceChildren();if(!rows||!rows.length){const li=document.createElement('li');li.textContent='Sin marcas todavía';el.append(li);return;}rows.forEach((r,i)=>{const li=document.createElement('li'),dateValue=kind==='time'?r.time_at:r.deaths_at,score=kind==='time'?Number(r.best_time).toFixed(1)+' s':r.least_deaths+' muertes';li.textContent='#'+(i+1)+' · '+r.username+' — '+score+' — '+new Date(dateValue).toLocaleString('es-ES',{dateStyle:'short',timeStyle:'short'});el.append(li);});};
+ if(!dcSupabase){fill(timeList,[],'time');fill(deathList,[],'deaths');document.getElementById('wr-title').textContent+=' · Conexión online necesaria';return;}
+ const diff=wrk.piece==='pawn'?wrk.diff:'-';
+ const [t,d]=await Promise.all([
+  dcSupabase.from('world_records').select('username,best_time,time_at,least_deaths,deaths_at').eq('piece',wrk.piece==='pawn'?'peon':'caballo').eq('diff',diff).eq('level',wrk.level).order('best_time',{ascending:true}).order('least_deaths',{ascending:true}).limit(10),
+  dcSupabase.from('world_records').select('username,best_time,time_at,least_deaths,deaths_at').eq('piece',wrk.piece==='pawn'?'peon':'caballo').eq('diff',diff).eq('level',wrk.level).order('least_deaths',{ascending:true}).order('best_time',{ascending:true}).limit(10)
+ ]);
+ if(req!==wrRequest)return;
+ if(t.error||d.error){fill(timeList,[],'time');fill(deathList,[],'deaths');document.getElementById('wr-title').textContent+=' · Error al cargar el ranking';console.error(t.error||d.error);return;}
+ fill(timeList,t.data,'time');fill(deathList,d.data,'deaths');
+}
 
 let audioCtx, masterGain, muted = false, volume = 0.7;
 function initAudio() {
@@ -465,15 +492,19 @@ function generateLevel(n) {
 }
 
 const keys = {};let climbQueued=false;
-const CONTROL_DEFAULTS={right:'ArrowRight',left:'ArrowLeft',jump:'Space',wallLeft:'KeyA',wallRight:'KeyD',pause:'Escape'};
-let controlBinds={...CONTROL_DEFAULTS},bindingCapture=null;try{controlBinds={...CONTROL_DEFAULTS,...JSON.parse(localStorage.getItem('dc-controls')||'{}')}}catch(e){}
+const CONTROL_DEFAULTS={pawn:{right:'ArrowRight',jump:'Space',pause:'Escape'},knight:{right:'ArrowRight',left:'ArrowLeft',jump:'Space',wallLeft:'KeyA',wallRight:'KeyD',pause:'Escape'}};
+let controlBinds={pawn:{...CONTROL_DEFAULTS.pawn},knight:{...CONTROL_DEFAULTS.knight}},controlSettingsPiece='pawn',bindingCapture=null;
+try{const saved=JSON.parse(localStorage.getItem('dc-controls')||'{}');controlBinds={pawn:{...CONTROL_DEFAULTS.pawn,...(saved.pawn||{})},knight:{...CONTROL_DEFAULTS.knight,...(saved.knight||{})}};}catch(e){}
 const CONTROL_LABELS={right:'Avanzar',left:'Mover a la izquierda',jump:'Saltar / subir',wallLeft:'Pegar a pared izquierda',wallRight:'Pegar a pared derecha',pause:'Pausa'};
-function virtualKey(code){const a=Object.keys(controlBinds).find(k=>controlBinds[k]===code);return a?({right:'ArrowRight',left:'ArrowLeft',jump:'Space',wallLeft:'KeyA',wallRight:'KeyD',pause:'Escape'}[a]):code;}
+const CONTROL_CANONICAL={right:'ArrowRight',left:'ArrowLeft',jump:'Space',wallLeft:'KeyA',wallRight:'KeyD',pause:'Escape'};
+function activeControlMap(){return controlBinds[mode==='knight'?'knight':'pawn'];}
+function virtualKey(code){const map=activeControlMap();const a=Object.keys(map).find(k=>map[k]===code);return a?CONTROL_CANONICAL[a]:code;}
 function codeLabel(code){return ({ArrowRight:'→',ArrowLeft:'←',Space:'ESPACIO',Escape:'ESC',KeyA:'A',KeyD:'D'})[code]||code.replace(/^Key/,'').replace(/^Digit/,'');}
-function renderControlSettings(){const h=document.getElementById('keybind-list');if(!h)return;h.innerHTML=Object.keys(CONTROL_LABELS).map(a=>'<div class="keybind-row"><span>'+CONTROL_LABELS[a]+'</span><button class="btn small" onclick="captureControl(\''+a+'\')">'+(bindingCapture===a?'PULSA UNA TECLA':codeLabel(controlBinds[a]))+'</button></div>').join('');}
-function captureControl(a){bindingCapture=a;renderControlSettings();}
-function resetControlBinds(){controlBinds={...CONTROL_DEFAULTS};bindingCapture=null;store('dc-controls',JSON.stringify(controlBinds));renderControlSettings();}
-window.addEventListener('keydown',e=>{if(bindingCapture){if(['Escape','Tab'].includes(e.code)){e.preventDefault();bindingCapture=null;renderControlSettings();return;}e.preventDefault();controlBinds[bindingCapture]=e.code;bindingCapture=null;store('dc-controls',JSON.stringify(controlBinds));renderControlSettings();return;}const vk=virtualKey(e.code);keys[vk]=true;if(vk==='Escape'){if(state==='play')pauseGame();else if(state==='pause')resumeGame();return;}if(state!=='play')return;if(['Space','ArrowUp','ArrowDown','ArrowLeft','ArrowRight'].includes(vk))e.preventDefault();if(!e.repeat&&vk==='Space')climbQueued=true;const idx=mode==='pawn'&&e.key.length===1?LETTERS.indexOf(e.key.toUpperCase()):-1;if(idx!==-1)selectPawn(idx);});
+function setControlPiece(piece){controlSettingsPiece=piece;bindingCapture=null;renderControlSettings();}
+function renderControlSettings(){const h=document.getElementById('keybind-list');if(!h)return;['pawn','knight'].forEach(p=>{const b=document.getElementById('bind-'+p);if(b)b.classList.toggle('current',controlSettingsPiece===p);});const map=controlBinds[controlSettingsPiece];h.innerHTML=Object.keys(map).map(a=>'<div class="keybind-row"><span>'+CONTROL_LABELS[a]+'</span><button class="btn small" onclick="captureControl(\''+a+'\')">'+(bindingCapture&&bindingCapture.piece===controlSettingsPiece&&bindingCapture.action===a?'PULSA UNA TECLA':codeLabel(map[a]))+'</button></div>').join('');}
+function captureControl(a){bindingCapture={piece:controlSettingsPiece,action:a};renderControlSettings();}
+function resetControlBinds(){controlBinds[controlSettingsPiece]={...CONTROL_DEFAULTS[controlSettingsPiece]};bindingCapture=null;store('dc-controls',JSON.stringify(controlBinds));renderControlSettings();}
+window.addEventListener('keydown',e=>{if(bindingCapture){if(e.code==='Tab'||(e.code==='Escape'&&bindingCapture.action!=='pause')){e.preventDefault();bindingCapture=null;renderControlSettings();return;}e.preventDefault();const {piece,action}=bindingCapture;const duplicate=Object.entries(controlBinds[piece]).find(([k,v])=>k!==action&&v===e.code);if(duplicate){alert('Esa tecla ya está asignada a '+CONTROL_LABELS[duplicate[0]]+'.');return;}controlBinds[piece][action]=e.code;bindingCapture=null;store('dc-controls',JSON.stringify(controlBinds));renderControlSettings();return;}const vk=virtualKey(e.code);keys[vk]=true;if(vk==='Escape'){if(state==='play')pauseGame();else if(state==='pause')resumeGame();return;}if(state!=='play')return;if(['Space','ArrowUp','ArrowDown','ArrowLeft','ArrowRight'].includes(vk))e.preventDefault();if(!e.repeat&&vk==='Space')climbQueued=true;const idx=mode==='pawn'&&e.key.length===1?LETTERS.indexOf(e.key.toUpperCase()):-1;if(idx!==-1)selectPawn(idx);});
 window.addEventListener('keyup',e=>{keys[virtualKey(e.code)]=false;});
 window.addEventListener('blur', () => { for (const k in keys) keys[k] = false; });
 
@@ -994,7 +1025,7 @@ async function logout() {
   if (dcPresenceTimer) clearInterval(dcPresenceTimer);
   if (dcMessageTimer) clearInterval(dcMessageTimer);
   dcPresenceTimer=null; dcMessageTimer=null; dcMessageIds.clear();
-  dcAuthUserId=null; playerName='';
+  dcAuthUserId=null; playerName='';refreshEconomyUI();
   store('dc-name','');
   document.getElementById('menu-player').textContent='';
   document.getElementById('name-input').value='';
@@ -1024,14 +1055,17 @@ function recordLevel() {
   l[k] = {name: playerName, time: Math.min(lvlStat.t, old ? old.time : Infinity), deaths: Math.min(lvlStat.deaths, old ? old.deaths : Infinity)};
   store('dc-records', JSON.stringify(records));
   if (dcSupabase && dcAuthUserId) {
-    dcSupabase.from('attempts').insert({
-      user_id: dcAuthUserId,
-      piece: lvlStat.mode === 'pawn' ? 'peon' : 'caballo',
-      diff: lvlStat.mode === 'pawn' ? (lvlStat.diff || 'normal') : '-',
-      level: lvlStat.level,
-      time_seconds: Math.round(lvlStat.t * 10) / 10,
-      deaths: lvlStat.deaths
-    }).then(({error}) => { if (error) console.error('No se pudo guardar el intento:', error); });
+    const piece=lvlStat.mode==='pawn'?'peon':'caballo',diff=lvlStat.mode==='pawn'?(lvlStat.diff||'normal'):'-',levelNo=lvlStat.level,timeValue=Math.round(lvlStat.t*10)/10,deathsValue=lvlStat.deaths;
+    dcSupabase.from('attempts').insert({user_id:dcAuthUserId,piece,diff,level:levelNo,time_seconds:timeValue,deaths:deathsValue})
+    .then(async({error})=>{
+      if(error)console.error('No se pudo guardar el intento:',error);
+      const {data,error:rankError}=await dcSupabase.rpc('submit_world_record',{p_piece:piece,p_diff:diff,p_level:levelNo,p_time:timeValue,p_deaths:deathsValue});
+      if(rankError){console.error('No se pudo actualizar el ranking mundial:',rankError);return;}
+      const candidates=[];
+      if(data?.time_updated&&Number(data.time_rank)<=10)candidates.push({rank:Number(data.time_rank),what:'tiempo'});
+      if(data?.deaths_updated&&Number(data.deaths_rank)<=10)candidates.push({rank:Number(data.deaths_rank),what:'muertes'});
+      if(candidates.length){candidates.sort((a,b)=>a.rank-b.rank);const best=candidates[0];alert('Estas en el top '+best.rank+' del nivel '+levelNo+' del '+(piece==='peon'?'peón':'caballo')+' ('+best.what+').');}
+    });
   }
 }
 function renameRecords(oldN, newN) {
@@ -1131,6 +1165,7 @@ showScreen = function(id) {
   if (id === 'settings') renderControlSettings();
   if (id === 'shop') renderShop();
   if (id === 'messages') loadChat();
+  if (id === 'world-ranking') buildWorldRanking();
   origShow(id);
 };
 
