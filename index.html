@@ -274,6 +274,10 @@ window.addEventListener('keydown', e => {
   if (['Space', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'KeyW', 'KeyA', 'KeyS', 'KeyD'].includes(c)) e.preventDefault();
   if (!keys[c]) just[c] = true;
   keys[c] = true;
+  // Selección por letras A-P en el modo peón.
+  if (Game.state === 'play' && Game.piece === 'peon' && /^Key[A-P]$/.test(c)) {
+    Pawn.select(c.charCodeAt(3) - 65);
+  }
   if (c === 'Escape') { if (Game.state === 'play') pauseGame(); else if (Game.state === 'pause') resumeGame(); }
   if (Game.state === 'menu' && c === 'Enter') { /* nada */ }
 });
@@ -656,18 +660,18 @@ function fillAttemptTable(id, list, mode) {
 
 /* ---------- CONTROLES ---------- */
 const CONTROLS = {
-  peon: `<p><b>→</b> Avanzar. No se puede retroceder.</p>
+  peon: `<p><b>D o →</b> Avanzar. No se puede retroceder.</p>
     <p><b>ESPACIO</b> Subirte encima del peón de al lado para pasar un muro.</p>
-    <p><b>A–P</b> Poner ese peón al frente.</p>
+    <p><b>A–P</b> Poner ese peón al frente. Al pulsar D también avanzas.</p>
     <p><b>ESC</b> Pausa.</p>
     <p style="color:#9a9aa4">Los peones que van detrás siguen al líder. Los de delante esperan y se colocan detrás cuando los adelantas. Cada peón que muere desaparece; las vidas extra de la dificultad lo reviven al empezar el nivel.</p>`,
-  caballo: `<p><b>← →</b> Moverse. Al saltar avanza un poco hacia donde mira.</p>
+  caballo: `<p><b>A / D o ← / →</b> Moverse. Al saltar avanza un poco hacia donde mira.</p>
     <p><b>ESPACIO</b> Saltar.</p>
-    <p><b>A / D</b> Mantén para pegarte a la pared izquierda (A) o a la derecha (D) y quedarte quieto. Si sueltas, caes.</p>
+    <p><b>A / D</b> Mantén la dirección contra la pared izquierda (A) o derecha (D) para pegarte y quedarte quieto. Si sueltas, caes.</p>
     <p><b>SALTO DE PARED</b> Si mantienes la flecha correcta en cada pared (izquierda o derecha; A / D) y estás en esa pared, al darle a Espacio subirás por esa pared.</p>
     <p><b>ESPACIO sin mantener la pared</b> Salta a la pared contraria y pégate con su tecla.</p>
     <p><b>ESC</b> Pausa.</p>`,
-  alfil: `<p><b>← →</b> Moverse. Cuanto más tiempo corras en la misma dirección, más velocidad acumulas.</p>
+  alfil: `<p><b>A / D o ← / →</b> Moverse. Cuanto más tiempo corras en la misma dirección, más velocidad acumulas.</p>
     <p><b>ESPACIO</b> Saltar. Mantenlo en el aire para planear y girar con ← →.</p>
     <p><b>Q</b> Dash: impulso rapidísimo hacia donde te mueves. Tienes dos cargas y se recargan al tocar el suelo.</p>
     <p><b>W / S</b> Cambio de perspectiva (niveles 7 al 10): W te aleja y te hace más pequeño, S te acerca.</p>
@@ -716,7 +720,7 @@ const INTROS = {
   peon: {
     lead: 'Una pieza. Dieciséis peones. Cada sacrificio cuenta.',
     rules: [
-      '<b>→</b> Avanza por el escenario. No se puede retroceder.',
+      '<b>D o →</b> Avanza por el escenario. No se puede retroceder.',
       '<b>ESPACIO</b> Súbete encima del peón de al lado para hacer de escalón.',
       '<b>A–P</b> Controla al peón de esa letra donde esté.',
       '<b>PINCHOS Y HOYOS</b> Cada peón que muere desaparece. Las vidas extra de la dificultad lo reviven al empezar el nivel.',
@@ -726,7 +730,7 @@ const INTROS = {
   caballo: {
     lead: 'El caballo salta y trepa por las paredes de la torre.',
     rules: [
-      '<b>← →</b> Moverse. Al saltar avanza un poco hacia donde mira.',
+      '<b>A / D o ← / →</b> Moverse. Al saltar avanza un poco hacia donde mira.',
       '<b>ESPACIO</b> Saltar.',
       '<b>A / D</b> Mantén para pegarte a la pared izquierda (A) o derecha (D). Si sueltas, caes.',
       'SALTO DE PARED: Si mantienes la flecha correcta en cada pared (izquierda o derecha; A / D) y estás en esa pared, al darle a Espacio subirás por esa pared.',
@@ -736,7 +740,7 @@ const INTROS = {
   alfil: {
     lead: 'El alfil se mueve en diagonal, pero aquí vuela y se impulsa.',
     rules: [
-      '<b>← →</b> Moverse. Cuanto más corras sin cambiar de dirección, más velocidad acumulas.',
+      '<b>A / D o ← / →</b> Moverse. Cuanto más corras sin cambiar de dirección, más velocidad acumulas.',
       '<b>ESPACIO</b> Saltar. Mantenlo en el aire para planear y cambiar de dirección.',
       '<b>Q</b> Dash: impulso rapidísimo. Tienes dos y se recargan al tocar el suelo.',
       '<b>W / S</b> Cambio de perspectiva en los niveles 7 al 10: W te aleja (más pequeño) y S te acerca.',
@@ -952,7 +956,7 @@ const Pawn = {
   },
   update() {
     if (!this.pawns.length) return;
-    const dir = keys['ArrowRight'] ? 1 : 0;
+    const dir = (keys['ArrowRight'] || keys['KeyD']) ? 1 : 0;
     for (const m of this.level.movers) {
       m.x += m.vx;
       if (Math.abs(m.x - m.origin) > m.range) m.vx *= -1;
@@ -1129,7 +1133,7 @@ const Horse = {
     if (!this.lv) return;
     const p = this.player, lv = this.lv;
     this.t++;
-    const dir = (keys['ArrowRight'] ? 1 : 0) - (keys['ArrowLeft'] ? 1 : 0);
+    const dir = ((keys['ArrowRight'] || keys['KeyD']) ? 1 : 0) - ((keys['ArrowLeft'] || keys['KeyA']) ? 1 : 0);
     if (dir) p.facing = dir;
 
     /* Pegarse a la pared: solo con A (izquierda) o D (derecha) */
