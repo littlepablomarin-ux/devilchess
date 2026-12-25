@@ -306,18 +306,34 @@ async function renderShop(){if(dcSupabase&&dcAuthUserId){const {data}=await dcSu
 async function shopAction(id){const c=COSMETICS.find(x=>x.id===id);if(!c)return;const own=ownedCosmetics.includes(id);try{if(!own){if(dcSupabase&&dcAuthUserId){const {data,error}=await dcSupabase.rpc('purchase_cosmetic',{p_item_id:id});if(error)throw error;if(!data.purchased){alert(data.reason==='funds'?'No tienes suficientes devils.':'Ya tienes este cosmético.');return;}devilBalance=data.balance;const {data:p}=await dcSupabase.from('profiles').select('owned_cosmetics').eq('id',dcAuthUserId).single();ownedCosmetics=p?.owned_cosmetics||ownedCosmetics;}else{if(devilBalance<c.cost){alert('No tienes suficientes devils.');return;}devilBalance-=c.cost;ownedCosmetics.push(id);saveLocalEconomy();}}const [kind,item]=id.split(':');if(dcSupabase&&dcAuthUserId){const {error}=await dcSupabase.rpc('equip_cosmetic',{p_kind:kind,p_item:item});if(error)throw error;}if(kind==='background')equippedBackground=item;else equippedSkin=item;saveLocalEconomy();refreshEconomyUI();await renderShop();}catch(e){alert('No se pudo completar la compra: '+(e.message||e));}}
 async function awardLevelDevils(){if(!playerName||!lvlStat)return;const piece=mode==='pawn'?'pawn':'knight',diff=lvlStat.diff||difficulty;try{if(dcSupabase&&dcAuthUserId){const {data,error}=await dcSupabase.rpc('claim_level_devils',{p_piece:piece,p_difficulty:diff,p_level:currentLevel});if(error)throw error;devilBalance=Number(data.balance)||devilBalance;refreshEconomyUI();if(data.awarded)dcToast('Has ganado '+data.reward+' devils por completar el nivel.');}else{loadLocalEconomy();let r={};try{r=JSON.parse(localStorage.getItem('dc-devil-rewards-'+playerName.toLowerCase())||'{}')}catch(e){}const k=piece+':'+currentLevel;if(!r[k]){const n=diff==='easy'?5:diff==='hard'?20:10;devilBalance+=n;r[k]=true;store('dc-devil-rewards-'+playerName.toLowerCase(),JSON.stringify(r));saveLocalEconomy();dcToast('Has ganado '+n+' devils por completar el nivel.');}refreshEconomyUI();}}catch(e){console.error('No se pudo entregar la recompensa de devils:',e);}}
 function escChat(v){return String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));}
+let dcChatRequest=0;
 async function loadChat(){
  const h=document.getElementById('chat-log');if(!h)return;
- if(!dcSupabase||!dcAuthUserId){h.innerHTML='<p style="color:#ffb7c1">Inicia sesión con una cuenta online para hablar con el administrador.</p>';return;}
+ const request=++dcChatRequest,accountId=dcAuthUserId;
+ h.innerHTML='';
+ if(!dcSupabase||!accountId){h.innerHTML='<p style="color:#ffb7c1">Inicia sesión con una cuenta online para hablar con el administrador.</p>';return;}
+ const {data:{user},error:authError}=await dcSupabase.auth.getUser();
+ if(request!==dcChatRequest||dcAuthUserId!==accountId)return;
+ if(authError||!user||user.id!==accountId){h.innerHTML='<p style="color:#ffb7c1">La sesión no coincide con la cuenta activa. Cierra sesión y vuelve a entrar.</p>';return;}
  const {data,error}=await dcSupabase.functions.invoke('admin-users',{body:{action:'get_my_messages'}});
+ if(request!==dcChatRequest||dcAuthUserId!==accountId)return;
  if(error||data?.error){h.textContent='No se pudo cargar la conversación: '+(data?.error||error?.message||'Error');return;}
  const messages=data.messages||[];
  h.innerHTML=messages.map(m=>'<div class="chat-line '+(m.sent_by?'admin':'player')+'"><div class="chat-meta">'+(m.sent_by?escChat(m.author_name||'Administrador'):'TÚ')+' · '+new Date(m.created_at).toLocaleString('es-ES')+'</div>'+escChat(m.message)+'</div>').join('')||'<p style="color:#888">Todavía no hay mensajes. Puedes escribir al administrador aquí.</p>';
  h.scrollTop=h.scrollHeight;
  const ids=messages.filter(m=>m.sent_by&&!m.read_at).map(m=>m.id);
- if(ids.length)await dcSupabase.from('player_messages').update({read_at:new Date().toISOString()}).in('id',ids);
+ if(ids.length&&request===dcChatRequest&&dcAuthUserId===accountId)await dcSupabase.from('player_messages').update({read_at:new Date().toISOString()}).in('id',ids).eq('user_id',accountId);
 }
-async function sendChatMessage(){const e=document.getElementById('chat-input'),message=e.value.trim();if(!message)return;if(!dcSupabase||!dcAuthUserId){alert('Necesitas una cuenta online para enviar mensajes.');return;}const {error}=await dcSupabase.from('player_messages').insert({user_id:dcAuthUserId,sent_by:null,message});if(error){alert('No se pudo enviar: '+error.message);return;}e.value='';await loadChat();}
+async function sendChatMessage(){
+ const e=document.getElementById('chat-input'),message=e.value.trim(),accountId=dcAuthUserId;
+ if(!message)return;
+ if(!dcSupabase||!accountId){alert('Necesitas una cuenta online para enviar mensajes.');return;}
+ const {data:{user},error:authError}=await dcSupabase.auth.getUser();
+ if(authError||!user||user.id!==accountId){alert('La sesión no coincide con la cuenta activa. Cierra sesión y vuelve a entrar.');return;}
+ const {error}=await dcSupabase.from('player_messages').insert({user_id:accountId,sent_by:null,message});
+ if(error){alert('No se pudo enviar: '+error.message);return;}
+ e.value='';await loadChat();
+}
 
 let wrk={piece:null,diff:null,level:null},wrRequest=0;
 function buildWorldRanking(){wrk={piece:null,diff:null,level:null};renderWorldRanking();}
@@ -1002,6 +1018,7 @@ async function authSubmit() {
       if (e.code === 'ACCOUNT_BLOCKED') { await dcSupabase.auth.signOut(); return err(e.message); }
       const localKey = n.toLowerCase(), localAccount = accounts[localKey];
       if (authMode === 'login' && localAccount?.hash && localAccount.hash === hashPass(p)) {
+        try { await dcSupabase.auth.signOut({scope:'local'}); } catch(signOutError) { console.warn('No se pudo limpiar la sesión online anterior:',signOutError); }
         dcAuthUserId = null;
         playerName = localAccount.name;
         store('dc-name', playerName);
