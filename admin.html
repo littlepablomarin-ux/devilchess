@@ -122,7 +122,7 @@ main{width:min(1180px,94vw);margin:38px auto 70px}.brand{letter-spacing:.18em;co
     ['Último inicio de sesión',date(u.last_sign_in_at)],['Última actividad',date(p.last_seen)+' ('+ago(p.last_seen)+')'],
     ['Estado',online?'Conectado':'Desconectado'],['Rol',p.role||'player'],['Confirmó cuenta',u.email_confirmed_at?'Sí':'No'],
     ['Nivel actual',p.current_piece?(p.current_piece+' · '+(p.current_level||'?')):'Sin dato'],
-    ['Dificultad actual',p.current_diff||'—'],['Bloqueado',p.is_banned?'Sí':'No'],
+    ['Dificultad actual',p.current_diff||'—'],['Bloqueado',p.is_banned?'Sí':'No'],['Contraseña','No se puede consultar; usa el enlace seguro de recuperación'],
     ['Cuenta creada',date(p.created_at)]
    ];
    const stats=[['Partidas guardadas',st.total||0],['Muertes registradas',st.deaths||0],['Mejor tiempo',st.bestTime==null?'—':fmt(st.bestTime)],['Piezas jugadas',(st.pieces||[]).join(', ')||'—'],['Nivel más alto',st.maxLevel||0]];
@@ -132,7 +132,7 @@ main{width:min(1180px,94vw);margin:38px auto 70px}.brand{letter-spacing:.18em;co
     '<button data-user-action="ban" class="secondary">'+(p.is_banned?'DESBLOQUEAR':'BLOQUEAR')+'</button>'+
     '<button data-user-action="edit" class="secondary">EDITAR PERFIL</button>'+
     '<button data-user-action="message" class="secondary">ENVIAR MENSAJE</button>'+
-    '<button data-user-action="reset" class="secondary">RESTABLECER CONTRASEÑA</button>'+
+    '<button data-user-action="reset" class="secondary">GENERAR ENLACE DE RECUPERACIÓN</button>'+
     '<button data-user-action="delete" class="danger">ELIMINAR CUENTA</button></div>';
    const attemptRows=(d.attempts||[]).map(a=>'<tr><td>'+esc(a.piece)+'</td><td>'+a.level+'</td><td>'+esc(a.diff)+'</td><td>'+fmt(a.time_seconds)+'</td><td>'+a.deaths+'</td><td>'+date(a.created_at)+'</td></tr>').join('')||'<tr><td colspan="6">Sin partidas sincronizadas.</td></tr>';
    const auditRows=(d.audit||[]).map(a=>'<tr><td>'+esc(a.action)+'</td><td>'+date(a.created_at)+'</td><td>'+esc(JSON.stringify(a.details||{}))+'</td></tr>').join('')||'<tr><td colspan="3">Todavía no hay acciones registradas.</td></tr>';
