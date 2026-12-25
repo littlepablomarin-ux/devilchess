@@ -278,7 +278,8 @@ window.addEventListener('resize', resize); resize();
 function econKey(){return 'dc-economy-'+String(playerName||'guest').toLowerCase();}
 function loadLocalEconomy(){try{const x=JSON.parse(localStorage.getItem(econKey())||'{}');devilBalance=Number(x.devils)||0;ownedCosmetics=x.owned||['background:default','skin:default'];equippedBackground=x.background||'default';equippedSkin=x.skin||'default';}catch(e){devilBalance=0;}}
 function saveLocalEconomy(){store(econKey(),JSON.stringify({devils:devilBalance,owned:ownedCosmetics,background:equippedBackground,skin:equippedSkin}));}
-function refreshEconomyUI(){const t=devilBalance+' devils';['wallet-menu','wallet-shop','devil-wallet-hud'].forEach(id=>{const e=document.getElementById(id);if(e)e.textContent=t;});const hud=document.getElementById('devil-wallet-hud');if(hud)hud.style.display=playerName?'block':'none';}
+function refreshEconomyUI(){const t=devilBalance+' devils';['wallet-menu','wallet-shop','devil-wallet-hud'].forEach(id=>{const e=document.getElementById(id);if(e)e.textContent=t;});updateDevilWalletVisibility();}
+function updateDevilWalletVisibility(){const hud=document.getElementById('devil-wallet-hud');if(hud)hud.style.display=playerName&&!['play','pause','intro'].includes(state)?'block':'none';}
 function backgroundColor(){return ({default:'#0c0c10',ember:'#24100d',frost:'#0c1a2a',void:'#080511'})[equippedBackground]||'#0c0c10';}
 function skinColor(){return ({default:'#f5f2e9',ruby:'#d96b78',ice:'#83c9e8',gold:'#e8c35e',black:'#17191d',silver:'#c7cbd2',crystal:'rgba(170,225,255,.30)'})[equippedSkin]||'#f5f2e9';}
 function skinStroke(){return ({default:'#aaa7a0',ruby:'#7c2638',ice:'#39728d',gold:'#92702d',black:'#050505',silver:'#f4f6fa',crystal:'#b9edff'})[equippedSkin]||'#aaa7a0';}
@@ -404,6 +405,7 @@ function showScreen(id) {
   if (document.getElementById(id)) document.getElementById(id).classList.add('active');
   document.getElementById('hud').style.display = (id === 'menu' || id === 'select' || id === 'controls' || id === 'progress' || id === 'settings' || id === 'intro' || id === 'name' || id === 'authform' || id === 'difficulty' || id === 'ranking' || id === 'levels') ? 'none' : 'flex';
   state = id;
+  updateDevilWalletVisibility();
   if (document.activeElement) document.activeElement.blur();
   if (id === 'progress') loadCloudProgress();
 }
@@ -439,6 +441,7 @@ function beginLevelNow() {
   document.querySelectorAll('.screen').forEach(s => s.classList.remove('active'));
   document.getElementById('hud').style.display = 'flex';
   state = 'play';
+  updateDevilWalletVisibility();
   if (document.activeElement) document.activeElement.blur();
   paused = false;
   levelStart = performance.now();
@@ -468,8 +471,8 @@ function nextLevel() {
     beginLevelNow();
   } else quitToMenu();
 }
-function restartLevel() { extraLives = mode === 'pawn' ? DIFF[difficulty].lives : 0; if (mode==='pawn') { survivingPawnIds=[...levelSnapshot.ids]; firstDeathRevived=levelSnapshot.revived; deaths=levelSnapshot.deaths; } loadLevel(currentLevel); document.querySelectorAll('.screen').forEach(s => s.classList.remove('active')); document.getElementById('hud').style.display='flex'; state='play'; paused=false; levelStart=performance.now(); }
-function resumeGame() { paused=false; document.querySelectorAll('.screen').forEach(s => s.classList.remove('active')); document.getElementById('hud').style.display='flex'; state='play'; }
+function restartLevel() { extraLives = mode === 'pawn' ? DIFF[difficulty].lives : 0; if (mode==='pawn') { survivingPawnIds=[...levelSnapshot.ids]; firstDeathRevived=levelSnapshot.revived; deaths=levelSnapshot.deaths; } loadLevel(currentLevel); document.querySelectorAll('.screen').forEach(s => s.classList.remove('active')); document.getElementById('hud').style.display='flex'; state='play'; updateDevilWalletVisibility(); paused=false; levelStart=performance.now(); }
+function resumeGame() { paused=false; document.querySelectorAll('.screen').forEach(s => s.classList.remove('active')); document.getElementById('hud').style.display='flex'; state='play'; updateDevilWalletVisibility(); }
 function pauseGame() { if (state !== 'play') return; paused=true; showScreen('pause'); const skip=document.getElementById('pause-skip'); if(skip)skip.style.display=canSkipLevels()?'inline-block':'none'; }
 function quitToMenu() { showScreen('menu'); state='menu'; }
 
