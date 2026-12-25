@@ -117,14 +117,22 @@ main{width:min(1180px,94vw);margin:38px auto 70px}.brand{letter-spacing:.18em;co
  async function renderAdminRanking(){
   const piece=el('adminRankPiece').value,diff=piece==='peon'?el('adminRankDiff').value:'-',level=Number(el('adminRankLevel').value);
   el('adminRankDiff').disabled=piece==='caballo';
+  const central=window.DEVIL_CHESS_ADMIN_ROLE==='central_admin';
   const [times,deaths]=await Promise.all([
-   client.from('world_records').select('user_id,username,best_time,time_at').eq('piece',piece).eq('diff',diff).eq('level',level).order('best_time',{ascending:true}).limit(10),
-   client.from('world_records').select('user_id,username,least_deaths,deaths_at').eq('piece',piece).eq('diff',diff).eq('level',level).order('least_deaths',{ascending:true}).limit(10)
+   client.from('world_records').select('id,user_id,username,best_time,time_at').eq('piece',piece).eq('diff',diff).eq('level',level).order('best_time',{ascending:true}).limit(10),
+   client.from('world_records').select('id,user_id,username,least_deaths,deaths_at').eq('piece',piece).eq('diff',diff).eq('level',level).order('least_deaths',{ascending:true}).limit(10)
   ]);
   const render=(target,result,kind)=>{if(result.error){el(target).textContent=result.error.message;return;}
    const rows=result.data||[];
-   el(target).innerHTML='<table><thead><tr><th>#</th><th>Jugador</th><th>Resultado</th><th>Fecha</th></tr></thead><tbody>'+(rows.map((r,i)=>'<tr><td>'+(i+1)+'</td><td><button class="link-player" data-player-id="'+esc(r.user_id)+'">'+esc(r.username)+'</button></td><td>'+(kind==='time'?Number(r.best_time).toFixed(1)+' s':Number(r.least_deaths)+' muertes')+'</td><td>'+date(kind==='time'?r.time_at:r.deaths_at)+'</td></tr>').join('')||'<tr><td colspan="4">Sin registros.</td></tr>')+'</tbody></table>';
+   const actionHead=central?'<th>Acción</th>':'';
+   const body=rows.map((r,i)=>'<tr><td>'+(i+1)+'</td><td><button class="link-player" data-player-id="'+esc(r.user_id)+'">'+esc(r.username)+'</button></td><td>'+(kind==='time'?Number(r.best_time).toFixed(1)+' s':Number(r.least_deaths)+' muertes')+'</td><td>'+date(kind==='time'?r.time_at:r.deaths_at)+'</td>'+(central?'<td><button class="secondary" data-delete-record="'+Number(r.id)+'">BORRAR</button></td>':'')+'</tr>').join('');
+   el(target).innerHTML='<table><thead><tr><th>#</th><th>Jugador</th><th>Resultado</th><th>Fecha</th>'+actionHead+'</tr></thead><tbody>'+(body||'<tr><td colspan="'+(central?5:4)+'">Sin registros.</td></tr>')+'</tbody></table>';
    el(target).querySelectorAll('[data-player-id]').forEach(b=>b.onclick=async()=>{await showPlayer(b.dataset.playerId);el('playerPanel').scrollIntoView({behavior:'smooth',block:'start'});});
+   el(target).querySelectorAll('[data-delete-record]').forEach(b=>b.onclick=async()=>{
+    if(!confirm('¿Borrar este registro del ranking? Desaparecerá tanto de tiempos como de muertes.'))return;
+    try{await adminAction({action:'delete_world_record',recordId:Number(b.dataset.deleteRecord)});msg('Registro eliminado del ranking.');await renderAdminRanking();}
+    catch(e){msg(e.message,true);}
+   });
   };
   render('adminRankTimes',times,'time');render('adminRankDeaths',deaths,'deaths');
  }
