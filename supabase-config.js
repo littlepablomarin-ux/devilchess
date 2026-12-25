@@ -1,6 +1,7 @@
 // DEVIL CHESS — public browser configuration.
-// These two values are designed to be public. NEVER put a service_role key here.
+// Publishable keys are safe for browser use when Row Level Security is enabled.
+// NEVER put a service_role or secret key here.
 window.DEVIL_CHESS_SUPABASE = {
-  url: "PEGA_AQUI_TU_PROJECT_URL",
-  anonKey: "PEGA_AQUI_TU_PUBLISHABLE_OR_ANON_KEY"
+  url: "https://keumwwerciytwzybrhnh.supabase.co",
+  anonKey: "sb_publishable_Ojio5zyJzbxeYx0AXVfNpg_nnD6200m"
 };
