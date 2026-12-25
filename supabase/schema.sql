@@ -209,3 +209,59 @@ revoke execute on function public.handle_new_user() from public, anon, authentic
 revoke execute on function public.protect_profile_role() from public, anon, authenticated;
 revoke execute on function public.is_admin() from public, anon;
 grant execute on function public.is_admin() to authenticated;
+
+
+-- Additional account-management fields and private admin messages.
+alter table public.profiles
+  add column if not exists is_banned boolean not null default false;
+
+create table if not exists public.player_messages (
+  id uuid primary key default gen_random_uuid(),
+  user_id uuid not null references public.profiles(id) on delete cascade,
+  sent_by uuid references auth.users(id) on delete set null,
+  message text not null check (char_length(message) between 1 and 2000),
+  created_at timestamptz not null default now(),
+  read_at timestamptz
+);
+create index if not exists player_messages_user_created_idx
+  on public.player_messages(user_id, created_at desc);
+
+create table if not exists public.admin_audit (
+  id bigint generated always as identity primary key,
+  actor_id uuid,
+  target_id uuid,
+  action text not null,
+  details jsonb not null default '{}'::jsonb,
+  created_at timestamptz not null default now()
+);
+create index if not exists admin_audit_target_created_idx
+  on public.admin_audit(target_id, created_at desc);
+
+alter table public.player_messages enable row level security;
+alter table public.admin_audit enable row level security;
+
+drop policy if exists "Players read their messages, admins read all" on public.player_messages;
+create policy "Players read their messages, admins read all"
+  on public.player_messages for select to authenticated
+  using (user_id = (select auth.uid()) or public.is_admin());
+
+drop policy if exists "Players mark their messages read" on public.player_messages;
+create policy "Players mark their messages read"
+  on public.player_messages for update to authenticated
+  using (user_id = (select auth.uid()))
+  with check (user_id = (select auth.uid()));
+
+drop policy if exists "Admins send player messages" on public.player_messages;
+create policy "Admins send player messages"
+  on public.player_messages for insert to authenticated
+  with check (public.is_admin());
+
+drop policy if exists "Admins read audit log" on public.admin_audit;
+create policy "Admins read audit log"
+  on public.admin_audit for select to authenticated
+  using (public.is_admin());
+
+grant select, update on public.player_messages to authenticated;
+grant insert on public.player_messages to authenticated;
+grant select on public.admin_audit to authenticated;
+grant usage, select on sequence public.admin_audit_id_seq to authenticated;
