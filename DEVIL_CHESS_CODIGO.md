@@ -1,4 +1,4 @@
-# DEVIL CHESS — Código completo actualizado (v2.8 · economía admin y nuevas skins)
+# DEVIL CHESS — Código completo actualizado (v2.9 · dashboard rápido y ranking administrable)
 
 - **Cuentas administrativas:** ADMIN CENTRAL puede crear cuentas desde el dashboard con usuario, contraseña inicial y selección entre ADMIN y ADMIN CENTRAL.
 - **ADMIN:** dashboard de solo consulta, sin fichas personales ni acciones de gestión.
@@ -12,6 +12,9 @@
 
 - **ADMIN CENTRAL:** puede fijar su saldo y el de cualquier jugador, regalar o retirar cosméticos y editar precios globales.
 - **Nuevas skins:** negro, plateado y cristal transparente para peones y caballos.
+- **Dashboard:** pestaña de ranking mundial por ficha, dificultad y nivel; los nombres abren la ficha de cada jugador.
+- **Mensajes:** cada administrador aparece por su usuario; PMS aparece como «El Creador» únicamente en mensajes.
+- **Rendimiento:** eliminada la descarga masiva de intentos y la actualización automática del dashboard cada 30 segundos.
 ```html
 <!DOCTYPE html>
 <html lang="es">
@@ -155,7 +158,7 @@ button.btn.current{background:#ff2244;border-color:#ff2244}
     <button class="btn" onclick="playPawn(1, true)">JUGAR</button>
     <button class="btn" onclick="showScreen('ranking')">TUS PARTIDAS</button><button class="btn" onclick="showScreen('world-ranking')">RANKING MUNDIAL</button>
     <button class="btn" onclick="showScreen('select')">SELECCIONAR NIVEL</button>
-    <p class="wallet" id="wallet-menu">0 devils</p><button class="btn" onclick="showScreen('controls')">CONTROLES</button><button class="btn" onclick="showScreen('shop')">TIENDA</button><button class="btn" onclick="showScreen('messages')">HABLAR CON ADMIN</button><button class="btn" onclick="showScreen('progress')">PROGRESO</button><button class="btn" onclick="showScreen('settings')">AJUSTES</button>
+    <button class="btn" onclick="showScreen('controls')">CONTROLES</button><button class="btn" onclick="showScreen('shop')">TIENDA</button><button class="btn" onclick="showScreen('messages')">HABLAR CON ADMIN</button><button class="btn" onclick="showScreen('progress')">PROGRESO</button><button class="btn" onclick="showScreen('settings')">AJUSTES</button>
   </div>
   <div id="progress" class="screen">
     <h2>PROGRESO</h2>
@@ -215,7 +218,7 @@ button.btn.current{background:#ff2244;border-color:#ff2244}
     <button class="btn" onclick="showScreen('menu')">VOLVER</button>
   </div>
   <div id="settings" class="screen"><h2>AJUSTES</h2><div class="settings-row"><span>Sonido</span><input type="range" id="vol" min="0" max="100" value="70" oninput="setVolume(this.value)"></div><div class="settings-row"><label><input type="checkbox" id="mute" onchange="toggleMute(this.checked)"> Silenciar</label></div><h3 style="margin:1rem 0 .4rem">PERSONALIZAR CONTROLES</h3><p style="color:#aaa;text-align:center;max-width:480px">Configura los controles de cada ficha por separado. Pulsa una acción y después la tecla que quieras asignar. A–P siguen seleccionando peones.</p><div class="bind-tabs"><button id="bind-pawn" class="btn small current" onclick="setControlPiece('pawn')">♟ PEÓN</button><button id="bind-knight" class="btn small" onclick="setControlPiece('knight')">♞ CABALLO</button></div><div id="keybind-list"></div><button class="btn small" onclick="resetControlBinds()">RESTABLECER ESTA FICHA</button><button class="btn" onclick="showScreen('menu')">VOLVER</button></div>
-<div id="shop" class="screen"><h2>TIENDA DE COSMÉTICOS</h2><p class="wallet" id="wallet-shop">0 devils</p><p style="color:#aaa;text-align:center">Compra fondos y skins con los devils que consigues superando niveles.</p><div id="shop-content" class="cosmetic-grid"></div><button class="btn" onclick="showScreen('menu')">VOLVER</button></div>
+<div id="shop" class="screen"><h2>TIENDA DE COSMÉTICOS</h2><p style="color:#aaa;text-align:center">Compra fondos y skins con los devils que consigues superando niveles.</p><div id="shop-content" class="cosmetic-grid"></div><button class="btn" onclick="showScreen('menu')">VOLVER</button></div>
 <div id="messages" class="screen"><h2>HABLAR CON EL ADMINISTRADOR</h2><p style="color:#aaa;text-align:center;max-width:500px">Escribe aquí tus dudas o mensajes. Las respuestas del administrador aparecerán en esta conversación.</p><div id="chat-log" class="chat-log"></div><textarea id="chat-input" rows="3" maxlength="2000" placeholder="Escribe un mensaje..." style="width:min(620px,92vw);margin:10px 0;background:#16161a;color:white;border:1px solid #555;padding:10px"></textarea><button class="btn" onclick="sendChatMessage()">ENVIAR MENSAJE</button><button class="btn small" onclick="showScreen('menu')">VOLVER</button></div>
   <div id="hud" class="hud" style="display:none">
     <div class="hud-box">
@@ -283,7 +286,17 @@ async function renderShop(){if(dcSupabase&&dcAuthUserId){const {data}=await dcSu
 async function shopAction(id){const c=COSMETICS.find(x=>x.id===id);if(!c)return;const own=ownedCosmetics.includes(id);try{if(!own){if(dcSupabase&&dcAuthUserId){const {data,error}=await dcSupabase.rpc('purchase_cosmetic',{p_item_id:id});if(error)throw error;if(!data.purchased){alert(data.reason==='funds'?'No tienes suficientes devils.':'Ya tienes este cosmético.');return;}devilBalance=data.balance;const {data:p}=await dcSupabase.from('profiles').select('owned_cosmetics').eq('id',dcAuthUserId).single();ownedCosmetics=p?.owned_cosmetics||ownedCosmetics;}else{if(devilBalance<c.cost){alert('No tienes suficientes devils.');return;}devilBalance-=c.cost;ownedCosmetics.push(id);saveLocalEconomy();}}const [kind,item]=id.split(':');if(dcSupabase&&dcAuthUserId){const {error}=await dcSupabase.rpc('equip_cosmetic',{p_kind:kind,p_item:item});if(error)throw error;}if(kind==='background')equippedBackground=item;else equippedSkin=item;saveLocalEconomy();refreshEconomyUI();await renderShop();}catch(e){alert('No se pudo completar la compra: '+(e.message||e));}}
 async function awardLevelDevils(){if(!playerName||!lvlStat)return;const piece=mode==='pawn'?'pawn':'knight',diff=lvlStat.diff||difficulty;try{if(dcSupabase&&dcAuthUserId){const {data,error}=await dcSupabase.rpc('claim_level_devils',{p_piece:piece,p_difficulty:diff,p_level:currentLevel});if(error)throw error;devilBalance=Number(data.balance)||devilBalance;refreshEconomyUI();if(data.awarded)dcToast('Has ganado '+data.reward+' devils por completar el nivel.');}else{loadLocalEconomy();let r={};try{r=JSON.parse(localStorage.getItem('dc-devil-rewards-'+playerName.toLowerCase())||'{}')}catch(e){}const k=piece+':'+currentLevel;if(!r[k]){const n=diff==='easy'?5:diff==='hard'?20:10;devilBalance+=n;r[k]=true;store('dc-devil-rewards-'+playerName.toLowerCase(),JSON.stringify(r));saveLocalEconomy();dcToast('Has ganado '+n+' devils por completar el nivel.');}refreshEconomyUI();}}catch(e){console.error('No se pudo entregar la recompensa de devils:',e);}}
 function escChat(v){return String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));}
-async function loadChat(){const h=document.getElementById('chat-log');if(!h)return;if(!dcSupabase||!dcAuthUserId){h.innerHTML='<p style="color:#ffb7c1">Inicia sesión con una cuenta online para hablar con el administrador.</p>';return;}const {data,error}=await dcSupabase.from('player_messages').select('id,sent_by,message,created_at,read_at').eq('user_id',dcAuthUserId).order('created_at',{ascending:true}).limit(100);if(error){h.textContent='No se pudo cargar la conversación: '+error.message;return;}h.innerHTML=(data||[]).map(m=>'<div class="chat-line '+(m.sent_by?'admin':'player')+'"><div class="chat-meta">'+(m.sent_by?'ADMINISTRADOR':'TÚ')+' · '+new Date(m.created_at).toLocaleString('es-ES')+'</div>'+escChat(m.message)+'</div>').join('')||'<p style="color:#888">Todavía no hay mensajes. Puedes escribir al administrador aquí.</p>';h.scrollTop=h.scrollHeight;const ids=(data||[]).filter(m=>m.sent_by&&!m.read_at).map(m=>m.id);if(ids.length)await dcSupabase.from('player_messages').update({read_at:new Date().toISOString()}).in('id',ids);}
+async function loadChat(){
+ const h=document.getElementById('chat-log');if(!h)return;
+ if(!dcSupabase||!dcAuthUserId){h.innerHTML='<p style="color:#ffb7c1">Inicia sesión con una cuenta online para hablar con el administrador.</p>';return;}
+ const {data,error}=await dcSupabase.functions.invoke('admin-users',{body:{action:'get_my_messages'}});
+ if(error||data?.error){h.textContent='No se pudo cargar la conversación: '+(data?.error||error?.message||'Error');return;}
+ const messages=data.messages||[];
+ h.innerHTML=messages.map(m=>'<div class="chat-line '+(m.sent_by?'admin':'player')+'"><div class="chat-meta">'+(m.sent_by?escChat(m.author_name||'Administrador'):'TÚ')+' · '+new Date(m.created_at).toLocaleString('es-ES')+'</div>'+escChat(m.message)+'</div>').join('')||'<p style="color:#888">Todavía no hay mensajes. Puedes escribir al administrador aquí.</p>';
+ h.scrollTop=h.scrollHeight;
+ const ids=messages.filter(m=>m.sent_by&&!m.read_at).map(m=>m.id);
+ if(ids.length)await dcSupabase.from('player_messages').update({read_at:new Date().toISOString()}).in('id',ids);
+}
 async function sendChatMessage(){const e=document.getElementById('chat-input'),message=e.value.trim();if(!message)return;if(!dcSupabase||!dcAuthUserId){alert('Necesitas una cuenta online para enviar mensajes.');return;}const {error}=await dcSupabase.from('player_messages').insert({user_id:dcAuthUserId,sent_by:null,message});if(error){alert('No se pudo enviar: '+error.message);return;}e.value='';await loadChat();}
 
 let wrk={piece:null,diff:null,level:null},wrRequest=0;
@@ -1072,7 +1085,7 @@ function recordLevel() {
       const candidates=[];
       if(data?.time_updated&&Number(data.time_rank)<=10)candidates.push({rank:Number(data.time_rank),what:'tiempo'});
       if(data?.deaths_updated&&Number(data.deaths_rank)<=10)candidates.push({rank:Number(data.deaths_rank),what:'muertes'});
-      if(candidates.length){candidates.sort((a,b)=>a.rank-b.rank);const best=candidates[0];alert('Estas en el top '+best.rank+' del nivel '+levelNo+' del '+(piece==='peon'?'peón':'caballo')+' ('+best.what+').');}
+      if(candidates.length){candidates.sort((a,b)=>a.rank-b.rank);const best=candidates[0];alert('ADMINISTRADOR: Estas en el top '+best.rank+' del nivel '+levelNo+' del '+(piece==='peon'?'peón':'caballo')+' ('+best.what+').');}
     });
   }
 }
