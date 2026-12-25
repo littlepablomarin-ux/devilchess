@@ -174,9 +174,29 @@ main{width:min(1180px,94vw);margin:38px auto 70px}.brand{letter-spacing:.18em;co
   if(!selectedPlayerId)return;
   try{
    if(action==='role'){
-    const role=profile.role==='admin'?'player':(profile.role==='central_admin'?'player':'admin');
-    if(!confirm((role==='admin'?'¿Hacer administrador':'¿Quitar permisos de administrador a')+' esta cuenta?'))return;
-    await adminAction({action:'set_role',userId:selectedPlayerId,role});
+    if(profile.username==='PMS'){msg('La cuenta PMS está protegida.',true);return;}
+    const holder=el('playerDetails');
+    const previous=holder.querySelector('#adminRoleSetup');
+    if(previous){previous.remove();return;}
+    const actions=holder.querySelector('.user-actions');
+    const form=document.createElement('section');
+    form.id='adminRoleSetup';
+    form.className='panel';
+    form.innerHTML='<h3>Asignar rango de administrador</h3><p class="small">Cuenta existente: el usuario no cambiará. Establece la contraseña que le entregarás para entrar al dashboard.</p><form id="adminRoleForm"><label>Nombre de usuario<input value="'+esc(profile.username||'')+'" readonly></label><label>Contraseña para el dashboard<input id="adminRolePassword" type="password" minlength="8" autocomplete="new-password" placeholder="Mínimo 8 caracteres" required></label><label>Tipo de administrador<select id="adminRoleType"><option value="admin" '+(profile.role==='admin'?'selected':'')+'>ADMIN · Solo consulta</option><option value="central_admin" '+(profile.role==='central_admin'?'selected':'')+'>ADMIN CENTRAL · Gestión completa</option></select></label><div class="actions"><button type="submit">GUARDAR RANGO Y CONTRASEÑA</button><button type="button" class="secondary" id="cancelAdminRole">CANCELAR</button></div><p id="adminRoleMessage" class="small"></p></form>';
+    actions.insertAdjacentElement('afterend',form);
+    el('cancelAdminRole').onclick=()=>form.remove();
+    el('adminRoleForm').onsubmit=async ev=>{
+     ev.preventDefault();
+     const password=el('adminRolePassword').value,role=el('adminRoleType').value;
+     const status=el('adminRoleMessage');status.textContent='Guardando…';
+     try{
+      const result=await adminAction({action:'set_admin_credentials',userId:selectedPlayerId,role,password});
+      status.textContent='Rango actualizado. Usuario: '+result.loginId+'. Contraseña establecida correctamente.';
+      el('adminRolePassword').value='';
+      await refresh();await showPlayer(selectedPlayerId);
+      msg('Rango y contraseña actualizados.');
+     }catch(e){status.textContent=e.message||String(e);}
+    };
    }else if(action==='ban'){
     const ban=!profile.is_banned;
     if(!confirm(ban?'¿Bloquear esta cuenta?':'¿Desbloquear esta cuenta?'))return;
