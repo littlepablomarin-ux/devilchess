@@ -226,6 +226,31 @@ create table if not exists public.player_messages (
 create index if not exists player_messages_user_created_idx
   on public.player_messages(user_id, created_at desc);
 
+-- Automatically send a welcome message from the central admin to every new account.
+create or replace function public.send_new_player_welcome()
+returns trigger
+language plpgsql
+security definer
+set search_path = ''
+as $
+declare
+  v_admin_id uuid;
+begin
+  select id into v_admin_id from public.profiles where role = 'central_admin' limit 1;
+  if v_admin_id is not null then
+    insert into public.player_messages(user_id, sent_by, message)
+    values (new.id, v_admin_id, 'Habla con el admin si encuentras algún problema o tienes sugerencias.');
+  end if;
+  return new;
+end;
+$;
+
+drop trigger if exists on_profile_created_welcome on public.profiles;
+create trigger on_profile_created_welcome
+  after insert on public.profiles
+  for each row execute function public.send_new_player_welcome();
+revoke execute on function public.send_new_player_welcome() from public, anon, authenticated;
+
 create table if not exists public.admin_audit (
   id bigint generated always as identity primary key,
   actor_id uuid,
