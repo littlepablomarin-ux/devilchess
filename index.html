@@ -761,6 +761,14 @@ function authStart(m) {
   showScreen('authform');
 }
 function openAdminLogin() { window.location.href = 'admin.html'; }
+document.querySelectorAll('.admin-secret').forEach(el => {
+  el.addEventListener('keydown', event => {
+    if (event.key === 'Enter' || event.key === ' ') {
+      event.preventDefault();
+      openAdminLogin();
+    }
+  });
+});
 function cloudEmail(name) {
   const bytes = new TextEncoder().encode(name.toLowerCase());
   const local = Array.from(bytes, b => b.toString(16).padStart(2, '0')).join('');
