@@ -184,7 +184,7 @@ begin
 end;
 $$;
 revoke all on function public.redeem_admin_code(text) from public, anon;
-grant execute on function public.redeem_admin_code(text) to authenticated;
+revoke all on function public.redeem_admin_code(text) from public, anon, authenticated;
 
 -- A role cannot be changed by a normal player, except by the one-use invite RPC.
 create or replace function public.protect_profile_role()
