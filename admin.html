@@ -111,7 +111,7 @@ main{width:min(1180px,94vw);margin:38px auto 70px}.brand{letter-spacing:.18em;co
   el('userCount').textContent=profiles.length;
   const week=Date.now()-7*86400000;
   el('activeCount').textContent=profiles.filter(x=>x.last_seen&&new Date(x.last_seen).getTime()>week).length;
-  el('attemptCount').textContent=profiles.reduce((n,x)=>n+Number(x.attempts||0),0);
+  el('attemptCount').textContent=Number(p.totalAttempts||0);
   el('progressCount').textContent=(g.data||[]).length;
   renderUsers();renderProgress(g.data||[]);if(central)await renderCosmeticPrices();msg(central?'Datos actualizados.':'Modo ADMIN: toda la información en solo lectura.');
  }
@@ -168,7 +168,7 @@ main{width:min(1180px,94vw);margin:38px auto 70px}.brand{letter-spacing:.18em;co
  }
  function renderUsers(){
   el('usersBody').innerHTML=profiles.map(u=>{
-   const n=Number(u.attempts||0);
+   const n='—';
    const level=u.current_piece?(u.current_piece.toUpperCase()+' · '+(u.current_level||'?')):'Sin actividad registrada';
    const online=u.last_seen&&Date.now()-new Date(u.last_seen).getTime()<90000;
    return '<tr data-id="'+esc(u.id)+'"><td><b>'+esc(u.username)+'</b> '+(u.role==='admin'?'<span class="tag">ADMIN</span>':'')+(u.is_banned?'<span class="tag">BLOQUEADO</span>':'')+'<br><span class="muted small">'+esc(u.email||'')+'</span></td><td>'+date(u.created_at)+'</td><td><span class="'+(online?'online':'offline')+'">'+(online?'● Conectado':'● Desconectado')+'</span><br><span class="muted small">'+ago(u.last_seen)+'</span></td><td>'+esc(level)+'</td><td>'+n+'</td><td>'+Number(u.devils||0)+'</td></tr>';
