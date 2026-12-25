@@ -1,14 +1,13 @@
-# DEVIL CHESS — Código completo actualizado (v2.0 · antes del alfil)
+# DEVIL CHESS — Código completo actualizado (v2.0 · panel recuperado)
 
-Esta es la versión anterior a la implementación del alfil, restaurada como base del juego.
+Versión anterior al alfil, con el panel de administración reconectado.
 
-- **Piezas jugables:** peón y caballo.
-- **Peón:** 16 unidades, controles individuales, sacrificios permanentes y dificultades con vidas extra.
-- **Caballo:** 10 niveles diseñados, salto, agarre y salto de pared.
-- **Tus partidas:** rankings locales por pieza, nivel y dificultad.
-- **Cuentas:** sistema local del dispositivo; esta versión no conecta con Supabase.
-
-El archivo `index.html` del repositorio contiene exactamente el código de esta versión.
+- **Piezas jugables:** peón y caballo; no incluye el motor del alfil.
+- **Cuentas:** inicio de sesión y registro con Supabase; la sesión se conserva.
+- **Partidas:** los intentos completados se sincronizan con Supabase y aparecen en el panel.
+- **Dashboard:** estadísticas de usuarios, actividad, intentos y edición del progreso.
+- **Progreso:** se carga desde `progress_entries` cuando hay conexión.
+- **Compatibilidad:** se conservan los motores, niveles y controles de la versión v2.0.
 
 ```html
 <!DOCTYPE html>
@@ -81,6 +80,8 @@ input[type=range] { accent-color:#ff2244; }
 #touch.k #t-up{grid-column:6;grid-row:1}
 button.btn.current{background:#ff2244;border-color:#ff2244}
 </style>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script src="supabase-config.js"></script>
 </head>
 <body>
 <canvas id="c"></canvas>
@@ -101,7 +102,7 @@ button.btn.current{background:#ff2244;border-color:#ff2244}
     </div>
   </div>
   <div id="name" class="screen active">
-    <h1>DEVIL CHESS</h1>
+    <h1><span class="admin-secret" role="button" tabindex="0" aria-label="Acceso de administrador" onclick="openAdminLogin()">D</span>EVIL CHESS</h1>
     <p>¿Ya has jugado?</p>
     <button class="btn" onclick="authStart('login')">SÍ</button>
     <button class="btn" onclick="authStart('register')">NO</button>
@@ -144,7 +145,7 @@ button.btn.current{background:#ff2244;border-color:#ff2244}
     <button class="btn small" onclick="logout()">CAMBIAR DE USUARIO</button>
   </div>
   <div id="menu" class="screen">
-    <h1>DEVIL CHESS</h1>
+    <h1><span class="admin-secret" role="button" tabindex="0" aria-label="Acceso de administrador" onclick="openAdminLogin()">D</span>EVIL CHESS</h1>
     <p id="menu-player" style="color:#888;margin-bottom:1rem"></p>
     <button class="btn" onclick="playPawn(1, true)">JUGAR</button>
     <button class="btn" onclick="showScreen('ranking')">TUS PARTIDAS</button>
@@ -155,7 +156,7 @@ button.btn.current{background:#ff2244;border-color:#ff2244}
   </div>
   <div id="progress" class="screen">
     <h2>PROGRESO</h2>
-    <div style="text-align:left;max-width:560px;line-height:1.6;margin:1rem;padding:0 1rem">
+    <div id="progress-content" style="text-align:left;max-width:560px;line-height:1.6;margin:1rem;padding:0 1rem">
       <h3 style="color:#ff667c;margin-top:.6rem">22/12/26 · Creado el juego. Empezamos por el peón</h3>
       <p><b>1.0</b> 1 peón blanco con varios obstáculos</p>
       <p><b>1.1</b> Creados más peones que se mueven por separado</p>
@@ -342,6 +343,7 @@ function showScreen(id) {
   document.getElementById('hud').style.display = (id === 'menu' || id === 'select' || id === 'controls' || id === 'progress' || id === 'settings' || id === 'intro' || id === 'name' || id === 'authform' || id === 'difficulty' || id === 'ranking') ? 'none' : 'flex';
   state = id;
   if (document.activeElement) document.activeElement.blur();
+  if (id === 'progress') loadCloudProgress();
 }
 
 function startGame(lvl, showIntro = false, m = 'pawn') {
@@ -378,6 +380,7 @@ function beginLevelNow() {
   levelStart = performance.now();
   extraLives = mode === 'pawn' ? DIFF[difficulty].lives : 0;
   lvlStat = {mode, level: currentLevel, t: 0, deaths: 0, diff: mode === 'pawn' ? difficulty : null};
+  syncCurrentLevel();
 }
 
 function loadLevel(n) {
@@ -768,7 +771,107 @@ function authStart(m) {
   document.getElementById('auth-error').textContent = '';
   showScreen('authform');
 }
-function authSubmit() {
+function openAdminLogin() { window.location.href = 'admin.html'; }
+function cloudEmail(name) {
+  const bytes = new TextEncoder().encode(name.toLowerCase());
+  const local = Array.from(bytes, b => b.toString(16).padStart(2, '0')).join('');
+  return 'u-' + local + '@players.devilchess.app';
+}
+let dcAuthUserId = null;
+const dcConfig = window.DEVIL_CHESS_SUPABASE || {};
+const dcSupabase = window.supabase && dcConfig.url && dcConfig.anonKey
+  ? window.supabase.createClient(dcConfig.url, dcConfig.anonKey) : null;
+
+async function loadCloudUser(authUser, displayName, migrateLocal) {
+  const { data: profile, error: profileError } = await dcSupabase
+    .from('profiles').select('id,username').eq('id', authUser.id).single();
+  if (profileError) throw profileError;
+  dcAuthUserId = authUser.id;
+  playerName = profile.username || displayName;
+  store('dc-name', playerName);
+  const key = playerName.toLowerCase();
+  accounts[key] = {name: playerName, cloud: true};
+  store('dc-accounts', JSON.stringify(accounts));
+
+  const { data: cloudAttempts, error: attemptsError } = await dcSupabase
+    .from('attempts').select('piece,diff,level,time_seconds,deaths,created_at')
+    .eq('user_id', authUser.id).order('created_at');
+  if (attemptsError) throw attemptsError;
+  const local = runs.filter(r => r.name.toLowerCase() === key);
+  if (migrateLocal && (!cloudAttempts || !cloudAttempts.length) && local.length) {
+    const rows = local.map(r => ({
+      user_id: authUser.id, piece: r.mode === 'pawn' ? 'peon' : 'caballo',
+      diff: r.mode === 'pawn' ? (r.diff || 'normal') : '-',
+      level: r.level, time_seconds: Number(r.time.toFixed(1)), deaths: r.deaths
+    }));
+    const { error } = await dcSupabase.from('attempts').insert(rows);
+    if (error) console.error('No se pudieron migrar las partidas locales:', error);
+  }
+  const { data: latestAttempts, error: latestError } = await dcSupabase
+    .from('attempts').select('piece,diff,level,time_seconds,deaths,created_at')
+    .eq('user_id', authUser.id).order('created_at');
+  if (latestError) throw latestError;
+  const mapped = (latestAttempts || []).map(a => ({
+    name: playerName, mode: a.piece === 'peon' ? 'pawn' : 'knight',
+    diff: a.diff === '-' ? null : a.diff, level: a.level,
+    time: Number(a.time_seconds), deaths: a.deaths,
+    ts: new Date(a.created_at).getTime()
+  }));
+  runs = runs.filter(r => r.name.toLowerCase() !== key).concat(mapped);
+  store('dc-runs', JSON.stringify(runs));
+  await dcSupabase.from('profiles').update({
+    last_seen: new Date().toISOString(), updated_at: new Date().toISOString()
+  }).eq('id', authUser.id);
+}
+async function syncCurrentLevel() {
+  if (!dcSupabase || !dcAuthUserId) return;
+  await dcSupabase.from('profiles').update({
+    current_piece: mode === 'pawn' ? 'peon' : 'caballo',
+    current_level: currentLevel,
+    current_diff: mode === 'pawn' ? difficulty : '-',
+    last_seen: new Date().toISOString(),
+    updated_at: new Date().toISOString()
+  }).eq('id', dcAuthUserId);
+}
+async function loadCloudProgress() {
+  if (!dcSupabase) return;
+  const {data,error}=await dcSupabase.from('progress_entries').select('version,entry_date,content').order('sort_order').order('entry_date');
+  if (error || !data || !data.length) return;
+  const esc = v => String(v ?? '').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+  document.getElementById('progress-content').innerHTML = data.map(e =>
+    '<div style="margin:.7rem 0"><h3 style="color:#ff667c;margin-top:.6rem">' +
+    esc(new Date(e.entry_date + 'T12:00:00').toLocaleDateString('es-ES')) +
+    '</h3><p><b>' + esc(e.version) + '</b> ' + esc(e.content) + '</p></div>'
+  ).join('');
+}
+async function authSubmit() {
+  if (dcSupabase) {
+    const n = document.getElementById('name-input').value.trim(), p = document.getElementById('pass-input').value;
+    const err = t => document.getElementById('auth-error').textContent = t;
+    if (!/^[a-zA-Z0-9_-]{2,16}$/.test(n)) return err('Usa 2–16 caracteres: letras, números, guion o guion bajo.');
+    if (p.length < 8) return err('La contraseña necesita al menos 8 caracteres.');
+    const submit = document.querySelector('#authform button.btn');
+    if (submit) submit.disabled = true;
+    try {
+      const email = cloudEmail(n);
+      let result;
+      if (authMode === 'register') {
+        result = await dcSupabase.auth.signUp({email,password:p,options:{data:{username:n}}});
+        if (result.error) throw result.error;
+        if (!result.data.session) throw new Error('La confirmación de correo está activada. El administrador debe desactivarla en Supabase Auth.');
+      } else {
+        result = await dcSupabase.auth.signInWithPassword({email,password:p});
+        if (result.error) throw result.error;
+      }
+      await loadCloudUser(result.data.user,n,authMode === 'register');
+      document.getElementById('menu-player').textContent = 'Jugador: ' + playerName;
+      document.getElementById('pass-input').value = '';
+      showScreen('menu');
+    } catch (e) {
+      err(e.message || 'No se pudo iniciar sesión.');
+    } finally { if (submit) submit.disabled = false; }
+    return;
+  }
   const n = document.getElementById('name-input').value.trim(), p = document.getElementById('pass-input').value;
   const err = t => document.getElementById('auth-error').textContent = t;
   if (!n || !p) return err('Escribe tu nombre y tu contraseña.');
@@ -788,7 +891,12 @@ function authSubmit() {
   document.getElementById('menu-player').textContent = `Jugador: ${playerName}`;
   showScreen('menu');
 }
-function logout() { playerName = ''; store('dc-name', ''); document.getElementById('menu-player').textContent = ''; showScreen('name'); }
+async function logout() {
+  if (dcSupabase) await dcSupabase.auth.signOut();
+  dcAuthUserId = null; playerName = ''; store('dc-name', '');
+  document.getElementById('menu-player').textContent = '';
+  showScreen('name');
+}
 let runs = [];
 try { runs = JSON.parse(localStorage.getItem('dc-runs')) || []; } catch (e) {}
 let records = {};
@@ -803,6 +911,16 @@ function recordLevel() {
   const k = playerName.toLowerCase(), old = l[k];
   l[k] = {name: playerName, time: Math.min(lvlStat.t, old ? old.time : Infinity), deaths: Math.min(lvlStat.deaths, old ? old.deaths : Infinity)};
   store('dc-records', JSON.stringify(records));
+  if (dcSupabase && dcAuthUserId) {
+    dcSupabase.from('attempts').insert({
+      user_id: dcAuthUserId,
+      piece: lvlStat.mode === 'pawn' ? 'peon' : 'caballo',
+      diff: lvlStat.mode === 'pawn' ? (lvlStat.diff || 'normal') : '-',
+      level: lvlStat.level,
+      time_seconds: Math.round(lvlStat.t * 10) / 10,
+      deaths: lvlStat.deaths
+    }).then(({error}) => { if (error) console.error('No se pudo guardar el intento:', error); });
+  }
 }
 function renameRecords(oldN, newN) {
   runs.forEach(r => { if (r.name.toLowerCase() === oldN.toLowerCase()) r.name = newN; });
@@ -1206,9 +1324,27 @@ function loop(now) {
   requestAnimationFrame(loop);
 }
 requestAnimationFrame(loop);
-if (playerName && !accounts[playerName.toLowerCase()]) playerName = '';
-document.getElementById('menu-player').textContent = playerName ? `Jugador: ${playerName}` : '';
-showScreen(playerName ? 'menu' : 'name');
+async function bootSession() {
+  if (dcSupabase) {
+    try {
+      const {data:{session}} = await dcSupabase.auth.getSession();
+      if (session?.user) {
+        const name = session.user.user_metadata?.username || session.user.email.split('@')[0];
+        await loadCloudUser(session.user,name,false);
+        document.getElementById('menu-player').textContent = 'Jugador: ' + playerName;
+        showScreen('menu');
+      } else showScreen('name');
+    } catch (e) {
+      console.error('No se pudo recuperar la sesión:',e);
+      showScreen('name');
+    }
+  } else {
+    if (playerName && !accounts[playerName.toLowerCase()]) playerName = '';
+    document.getElementById('menu-player').textContent = playerName ? `Jugador: ${playerName}` : '';
+    showScreen(playerName ? 'menu' : 'name');
+  }
+}
+bootSession();
 </script>
 </body>
 </html>
