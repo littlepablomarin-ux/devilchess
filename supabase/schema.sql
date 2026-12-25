@@ -505,3 +505,69 @@ select keys.user_id,coalesce(p.username,'Jugador'),keys.piece,keys.diff,keys.lev
 from (select distinct user_id,piece,diff,level from public.attempts where piece in ('peon','caballo')) keys
 join public.profiles p on p.id=keys.user_id
 on conflict(user_id,piece,diff,level) do nothing;
+
+
+-- v2.8: Admin-managed cosmetic catalog and server-authoritative prices.
+create table if not exists public.cosmetic_catalog (
+  item_id text primary key,
+  kind text not null check (kind in ('background','skin')),
+  name text not null,
+  price integer not null check (price >= 0),
+  preview text not null default ''
+);
+alter table public.cosmetic_catalog enable row level security;
+revoke all on public.cosmetic_catalog from anon, authenticated;
+grant select on public.cosmetic_catalog to anon, authenticated;
+drop policy if exists "Anyone can read cosmetic catalog" on public.cosmetic_catalog;
+create policy "Anyone can read cosmetic catalog" on public.cosmetic_catalog
+for select to anon, authenticated using (true);
+insert into public.cosmetic_catalog(item_id,kind,name,price,preview) values
+('background:ember','background','Brasas',50,'linear-gradient(135deg,#4a160f,#e05b28)'),
+('background:frost','background','Hielo',75,'linear-gradient(135deg,#102b49,#79c9ec)'),
+('background:void','background','Vacío',100,'linear-gradient(135deg,#080511,#633e8c)'),
+('skin:ruby','skin','Rubí',40,'linear-gradient(135deg,#651c31,#e17b89)'),
+('skin:ice','skin','Hielo',60,'linear-gradient(135deg,#28546e,#a1e5ff)'),
+('skin:gold','skin','Oro',90,'linear-gradient(135deg,#76521a,#f4d36a)'),
+('skin:black','skin','Negro',70,'linear-gradient(135deg,#090909,#555)'),
+('skin:silver','skin','Plateado',85,'linear-gradient(135deg,#555b64,#f2f5fa)'),
+('skin:crystal','skin','Cristal',120,'linear-gradient(135deg,#b9eaffaa,#ffffff55)')
+on conflict(item_id) do update set kind=excluded.kind,name=excluded.name,preview=excluded.preview;
+
+create or replace function public.purchase_cosmetic(p_item_id text)
+returns jsonb language plpgsql security definer set search_path = ''
+as $$
+declare v_user uuid := auth.uid(); v_cost integer; v_balance integer; v_owned text[];
+begin
+  if v_user is null then raise exception 'Debes iniciar sesión.'; end if;
+  select price into v_cost from public.cosmetic_catalog where item_id=p_item_id;
+  if v_cost is null then raise exception 'Cosmético no válido.'; end if;
+  select devils,owned_cosmetics into v_balance,v_owned from public.profiles where id=v_user for update;
+  if p_item_id=any(coalesce(v_owned,array[]::text[])) then return jsonb_build_object('purchased',false,'reason','owned','balance',coalesce(v_balance,0)); end if;
+  if coalesce(v_balance,0)<v_cost then return jsonb_build_object('purchased',false,'reason','funds','balance',coalesce(v_balance,0),'cost',v_cost); end if;
+  update public.profiles set devils=devils-v_cost,owned_cosmetics=array_append(owned_cosmetics,p_item_id),updated_at=now() where id=v_user returning devils into v_balance;
+  return jsonb_build_object('purchased',true,'cost',v_cost,'balance',v_balance);
+end;
+$$;
+revoke all on function public.purchase_cosmetic(text) from public, anon;
+grant execute on function public.purchase_cosmetic(text) to authenticated;
+
+create or replace function public.equip_cosmetic(p_kind text,p_item text)
+returns jsonb language plpgsql security definer set search_path = ''
+as $$
+declare v_key text; v_owned text[];
+begin
+  if auth.uid() is null then raise exception 'Debes iniciar sesión.'; end if;
+  if p_kind not in ('background','skin') then raise exception 'Tipo no válido.'; end if;
+  if p_item<>'default' and not exists(select 1 from public.cosmetic_catalog where item_id=p_kind||':'||p_item and kind=p_kind) then
+    raise exception 'Cosmético no válido.';
+  end if;
+  v_key:=p_kind||':'||p_item;
+  select owned_cosmetics into v_owned from public.profiles where id=auth.uid();
+  if not (v_key=any(coalesce(v_owned,array[]::text[]))) then raise exception 'Todavía no has comprado ese cosmético.'; end if;
+  if p_kind='background' then update public.profiles set equipped_background=p_item,updated_at=now() where id=auth.uid();
+  else update public.profiles set equipped_skin=p_item,updated_at=now() where id=auth.uid(); end if;
+  return jsonb_build_object('equipped',true,'kind',p_kind,'item',p_item);
+end;
+$$;
+revoke all on function public.equip_cosmetic(text,text) from public, anon;
+grant execute on function public.equip_cosmetic(text,text) to authenticated;
