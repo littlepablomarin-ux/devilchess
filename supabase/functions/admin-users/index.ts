@@ -249,12 +249,19 @@ Deno.serve(async (req: Request) => {
     if (action === "set_role") {
       if (!isCentral) return json({error:"Solo PMS puede asignar rangos."},403);
       const role = ["player","admin","privileged","central_admin"].includes(body.role) ? body.role : "player";
-      const {data:target}=await admin.from("profiles").select("role,username").eq("id",targetId).maybeSingle();
-      if(target?.username==="PMS")return json({error:"PMS está protegido."},403);
-      const { error } = await admin.from("profiles").update({ role, updated_at: new Date().toISOString() }).eq("id", targetId);
-      if (error) throw error;
-      await audit("set_role", { role });
-      return json({ success: true });
+      const {data:target,error:targetError}=await admin.from("profiles").select("id,role,username").eq("id",targetId).maybeSingle();
+      if(targetError)throw targetError;
+      if(!target)return json({error:"No se encontró la cuenta."},404);
+      if(target.username==="PMS")return json({error:"PMS está protegido."},403);
+      // Usar el JWT del ADMIN CENTRAL: el trigger protect_profile_role()
+      // valida auth.uid() y rechaza cambios hechos con service_role.
+      const {error:roleError}=await authClient.from("profiles").update({role,updated_at:new Date().toISOString()}).eq("id",targetId);
+      if(roleError)throw roleError;
+      const {data:updated,error:verifyError}=await admin.from("profiles").select("role").eq("id",targetId).single();
+      if(verifyError)throw verifyError;
+      if(updated.role!==role)return json({error:"No se pudo confirmar el cambio de rango."},500);
+      await audit("set_role", { username:target.username, previousRole:target.role, role });
+      return json({success:true,role,username:target.username});
     }
 
     if (action === "ban" || action === "unban") {
