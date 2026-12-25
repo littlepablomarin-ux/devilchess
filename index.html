@@ -794,6 +794,17 @@ function dcToast(message){
 }
 async function touchPresence(){
   if(!dcSupabase||!dcAuthUserId)return;
+  const {data:profile,error}=await dcSupabase.from('profiles').select('is_banned').eq('id',dcAuthUserId).single();
+  if(error)return;
+  if(profile?.is_banned){
+    if(dcPresenceTimer)clearInterval(dcPresenceTimer);
+    if(dcMessageTimer)clearInterval(dcMessageTimer);
+    await dcSupabase.auth.signOut();
+    dcAuthUserId=null;playerName='';store('dc-name','');
+    dcToast('Tu cuenta ha sido bloqueada por un administrador.');
+    showScreen('name');
+    return;
+  }
   const now=new Date().toISOString();
   await dcSupabase.from('profiles').update({last_seen:now,updated_at:now}).eq('id',dcAuthUserId);
 }
