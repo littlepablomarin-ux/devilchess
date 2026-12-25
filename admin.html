@@ -48,12 +48,12 @@ main{width:min(1180px,94vw);margin:38px auto 70px}.brand{letter-spacing:.18em;co
  const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
  function fmt(t){return Number(t||0).toFixed(1)+' s'}
  if(!ready){el('loginMsg').textContent='Falta conectar Supabase. Sigue SUPABASE_SETUP.md y completa supabase-config.js.';el('loginBtn').disabled=true;return}
- client=window.supabase.createClient(cfg.url,cfg.anonKey);
+ client=window.supabase.createClient(cfg.url,cfg.anonKey,{auth:{storageKey:'devil-chess-admin-auth',persistSession:true,autoRefreshToken:true,detectSessionInUrl:false}});
  async function adminCheck(){
   const {data:{user}}=await client.auth.getUser();
   if(!user)return false;
   const {data,error}=await client.from('profiles').select('role').eq('id',user.id).single();
-  if(error||data?.role!=='admin'){await client.auth.signOut();el('loginMsg').textContent='Esta cuenta no tiene permisos de administrador.';return false}
+  if(error||!['admin','central_admin'].includes(data?.role)){await client.auth.signOut({scope:'local'});el('loginMsg').textContent='Esta cuenta no tiene permisos de administrador.';return false}
   return true;
  }
  async function enter(){
@@ -184,7 +184,12 @@ main{width:min(1180px,94vw);margin:38px auto 70px}.brand{letter-spacing:.18em;co
   el('progressList').querySelectorAll('[data-delete]').forEach(b=>b.onclick=async()=>{if(!confirm('¿Borrar esta entrada?'))return;const {error}=await client.from('progress_entries').delete().eq('id',b.dataset.delete);if(error)msg(error.message,true);else await refresh()});
  }
  el('loginBtn').onclick=enter;el('password').addEventListener('keydown',e=>{if(e.key==='Enter')enter()});
- el('refreshBtn').onclick=refresh;el('logoutBtn').onclick=async()=>{await client.auth.signOut();app.classList.add('hidden');login.classList.remove('hidden')};
+ el('refreshBtn').onclick=refresh;el('logoutBtn').onclick=async()=>{
+  app.classList.add('hidden');login.classList.remove('hidden');
+  el('password').value='';el('email').value='';el('loginMsg').textContent='Sesión cerrada.';
+  try{await client.auth.signOut({scope:'local'});}catch(e){console.warn(e);}
+  try{localStorage.removeItem('devil-chess-admin-auth');}catch(e){}
+ };
  el('closePlayer').onclick=()=>el('playerPanel').classList.add('hidden');
  setInterval(()=>{if(!app.classList.contains('hidden'))refresh().catch(e=>msg(e.message,true))},30000);
  el('clearEntry').onclick=clearEntry;
@@ -196,7 +201,8 @@ main{width:min(1180px,94vw);margin:38px auto 70px}.brand{letter-spacing:.18em;co
   const q=id?client.from('progress_entries').update(payload).eq('id',id):client.from('progress_entries').insert(payload);
   const {error}=await q;if(error){msg(error.message,true);return}clearEntry();await refresh();
  };
- client.auth.getSession().then(async({data})=>{if(data.session&&await adminCheck()){login.classList.add('hidden');app.classList.remove('hidden');refresh()}});
+ // No restaurar automáticamente una sesión administrativa: el panel siempre pide credenciales al abrirse.
+ login.classList.remove('hidden');app.classList.add('hidden');
 })();
 </script>
 </body></html>
