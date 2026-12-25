@@ -1003,12 +1003,12 @@ async function authSubmit() {
   const k = n.toLowerCase();
   if (authMode === 'register') {
     if (accounts[k]) return err('Ese usuario ya existe.');
-    if (p.length < 4) return err('La contraseña necesita 4 caracteres o más.');
+    if (p.length < 8) return err('La contraseña necesita al menos 8 caracteres.');
     accounts[k] = {name: n, hash: hashPass(p)};
     store('dc-accounts', JSON.stringify(accounts));
   } else if (!accounts[k]) {
     if (!legacyExists(k)) return err('Ese usuario no existe en este dispositivo. Pulsa ATRÁS y elige NO para crearlo.');
-    if (p.length < 4) return err('Es tu primera vez con contraseña: elige una de 4 o más caracteres.');
+    if (p.length < 8) return err('Es tu primera vez con contraseña: elige una de al menos 8 caracteres.');
     accounts[k] = {name: legacyName.toLowerCase() === k ? legacyName : n, hash: hashPass(p)};
     store('dc-accounts', JSON.stringify(accounts));
   } else if (accounts[k].hash !== hashPass(p)) return err('Contraseña incorrecta.');
