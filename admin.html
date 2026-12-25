@@ -41,7 +41,7 @@ main{width:min(1180px,94vw);margin:38px auto 70px}.brand{letter-spacing:.18em;co
  const cfg=window.DEVIL_CHESS_SUPABASE||{};
  const ready=cfg.url&&cfg.anonKey&&!cfg.url.includes("PEGA_AQUI")&&!cfg.anonKey.includes("PEGA_AQUI")&&window.supabase;
  const login=document.getElementById('login'), app=document.getElementById('app');
- let client=null, profiles=[], attempts=[];
+ let client=null, profiles=[], attempts=[], adminCosmetics=[];
  const el=id=>document.getElementById(id);
  const msg=(s,bad=false)=>{el('status').textContent=s;el('status').className=bad?'error small':'muted small'};
  const date=v=>v?new Date(v).toLocaleString('es-ES'):'—';
@@ -167,7 +167,7 @@ main{width:min(1180px,94vw);margin:38px auto 70px}.brand{letter-spacing:.18em;co
     '<button data-user-action="message" class="secondary">ENVIAR MENSAJE</button>'+
     '<button data-user-action="reset" class="secondary">GENERAR ENLACE DE RECUPERACIÓN</button>'+
     '<button data-user-action="delete" class="danger">ELIMINAR CUENTA</button></div>':'<p class="muted small">Vista de solo lectura: no tienes permisos para modificar cuentas.</p>';
-   const economyControls=window.DEVIL_CHESS_ADMIN_ROLE==='central_admin'?'<section class="panel" style="margin:14px 0"><h3>Economía y cosméticos</h3><label>Devils que tendrá esta cuenta<input id="playerDevilsAmount" type="number" min="0" max="1000000000" step="1" value="'+Number(p.devils||0)+'"></label><button id="savePlayerDevils">FIJAR DEVILS</button><div class="cols" style="margin-top:12px"><label>Cosmético<select id="playerCosmeticSelect">'+COSMETICS.map(c=>'<option value="'+esc(c.id)+'">'+esc(c.name)+' · '+esc(c.kind==='skin'?'Skin':'Fondo')+'</option>').join('')+'</select></label><div class="actions" style="align-items:end"><button id="grantPlayerCosmetic">REGALAR</button><button id="revokePlayerCosmetic" class="danger">RETIRAR</button></div></div></section>':'';
+   const economyControls=window.DEVIL_CHESS_ADMIN_ROLE==='central_admin'?'<section class="panel" style="margin:14px 0"><h3>Economía y cosméticos</h3><label>Devils que tendrá esta cuenta<input id="playerDevilsAmount" type="number" min="0" max="1000000000" step="1" value="'+Number(p.devils||0)+'"></label><button id="savePlayerDevils">FIJAR DEVILS</button><div class="cols" style="margin-top:12px"><label>Cosmético<select id="playerCosmeticSelect">'+adminCosmetics.map(c=>'<option value="'+esc(c.id)+'">'+esc(c.name)+' · '+esc(c.kind==='skin'?'Skin':'Fondo')+'</option>').join('')+'</select></label><div class="actions" style="align-items:end"><button id="grantPlayerCosmetic">REGALAR</button><button id="revokePlayerCosmetic" class="danger">RETIRAR</button></div></div></section>':'';
    const attemptRows=(d.attempts||[]).map(a=>'<tr><td>'+esc(a.piece)+'</td><td>'+a.level+'</td><td>'+esc(a.diff)+'</td><td>'+fmt(a.time_seconds)+'</td><td>'+a.deaths+'</td><td>'+date(a.created_at)+'</td></tr>').join('')||'<tr><td colspan="6">Sin partidas sincronizadas.</td></tr>';
    const messageRows=(d.messages||[]).map(m=>'<tr><td>'+(m.sent_by?'ADMIN':'JUGADOR')+'</td><td>'+date(m.created_at)+'</td><td>'+esc(m.message)+'</td></tr>').join('')||'<tr><td colspan="3">Sin mensajes.</td></tr>';
    const replyComposer=window.DEVIL_CHESS_ADMIN_ROLE==='central_admin'?'<div style="display:grid;gap:8px;margin:12px 0"><textarea id="adminReplyInput" rows="3" maxlength="2000" placeholder="Escribe tu respuesta..." style="width:100%;padding:10px;background:#111;color:#fff;border:1px solid #444;border-radius:8px"></textarea><button class="btn" id="sendAdminReply" type="button">RESPONDER AL JUGADOR</button></div>':'<p class="muted small">Solo ADMIN CENTRAL puede responder a jugadores.</p>';
@@ -230,7 +230,7 @@ main{width:min(1180px,94vw);margin:38px auto 70px}.brand{letter-spacing:.18em;co
  }
  async function renderCosmeticPrices(){
   const data=await adminAction({action:'get_cosmetic_catalog'});
-  const rows=data.items||[];
+  const rows=data.items||[];adminCosmetics=rows;
   el('cosmeticPriceList').innerHTML=rows.map(c=>'<div class="entry" style="align-items:center"><div><b>'+esc(c.name)+'</b><p class="small">'+esc(c.item_id)+' · '+(c.kind==='skin'?'Skin':'Fondo')+'</p></div><div style="display:flex;gap:8px;align-items:center;min-width:190px"><input aria-label="Precio '+esc(c.name)+'" data-price="'+esc(c.item_id)+'" type="number" min="0" max="1000000" step="1" value="'+Number(c.price)+'" style="width:100px;margin:0"><button data-save-price="'+esc(c.item_id)+'">GUARDAR</button></div></div>').join('')||'<p class="muted">No hay cosméticos.</p>';
   el('cosmeticPriceList').querySelectorAll('[data-save-price]').forEach(b=>b.onclick=async()=>{const id=b.dataset.savePrice,price=Number(el('cosmeticPriceList').querySelector('[data-price="'+CSS.escape(id)+'"]').value);try{await adminAction({action:'set_cosmetic_price',itemId:id,price});msg('Precio actualizado.');await renderCosmeticPrices();}catch(e){msg(e.message||String(e),true);}});
  }
