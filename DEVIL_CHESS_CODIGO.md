@@ -15,8 +15,7 @@
 - **Dashboard:** pestaña de ranking mundial por ficha, dificultad y nivel; los nombres abren la ficha de cada jugador.
 - **Mensajes:** cada administrador aparece por su usuario; PMS aparece como «El Creador» únicamente en mensajes.
 - **Rendimiento:** eliminada la descarga masiva de intentos y la actualización automática del dashboard cada 30 segundos.
-```html
-<!DOCTYPE html>
+```html<!DOCTYPE html>
 <html lang="es">
 <head>
 <meta charset="UTF-8">
@@ -177,7 +176,12 @@ button.btn.current{background:#ff2244;border-color:#ff2244}
       <p><b>1.8</b> El nombre de usuario se guarda. Rankings por pieza y por nivel (tiempo y muertes) con cronómetro por nivel que no se reinicia al morir</p>
       <p><b>1.9</b> Caballo mejorado y completado (se puede pegar a la pared y subir por ellas) y mapas acabados (los 10 niveles diseñados). Empezando a trabajar más los rankings y que se guarde tu sesión. También mejoro las instrucciones</p>
       <p><b>2.0</b> Los rankings han sido mejorados (se puede ver el orden y fecha y hora). Cada ficha y sus niveles tienen su propio ranking. Y se puede guardar sesión</p>
+      <h3 style="color:#ff667c;margin-top:1rem">24/12/26</h3>
+      <p><b>2.2</b> Estoy mejorando los ajustes para mejorar el juego. También hacer que se pueda salir de la sesión y personalizar controles.</p>
       <h3 style="color:#ff667c;margin-top:1rem">25/12/26</h3>
+      <p><b>2.3</b> Empezando a crear el alfil. Creé una cuenta admin y las primeras personas las prueban. Mejorando movimientos de peón y nerfeando niveles de caballo.</p>
+      <p><b>2.4</b> Panel admin creado y cuentas creadas mediante Supabase. Mejorando el alfil. Pero el peón y el caballo han dejado de funcionar. Intento arreglarlos.</p>
+      <p><b>2.5</b> Los he arreglado pero el panel y el alfil han sido eliminados.</p>
       <p><b>2.6</b> Añadidos los devils, tienda de fondos y skins, chat con el administrador y controles personalizables.</p>
       <p><b>2.7</b> Ranking mundial de tiempos y muertes, devils visibles en la esquina superior derecha, controles independientes para peón y caballo y respuestas del administrador desde el dashboard.</p>
       <p><b>2.8</b> Gestión central de devils y cosméticos, precios editables desde el dashboard y nuevas skins negra, plateada y de cristal para peón y caballo.</p>
