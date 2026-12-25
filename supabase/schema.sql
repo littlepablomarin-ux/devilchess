@@ -494,3 +494,14 @@ end;
 $function$;
 revoke all on function public.submit_world_record(text,text,integer,numeric,integer) from public,anon;
 grant execute on function public.submit_world_record(text,text,integer,numeric,integer) to authenticated;
+
+-- Populate the world leaderboard from previously saved online attempts.
+insert into public.world_records(user_id,username,piece,diff,level,best_time,time_at,least_deaths,deaths_at)
+select keys.user_id,coalesce(p.username,'Jugador'),keys.piece,keys.diff,keys.level,
+  (select a.time_seconds from public.attempts a where a.user_id=keys.user_id and a.piece=keys.piece and a.diff=keys.diff and a.level=keys.level order by a.time_seconds asc,a.created_at asc limit 1),
+  (select a.created_at from public.attempts a where a.user_id=keys.user_id and a.piece=keys.piece and a.diff=keys.diff and a.level=keys.level order by a.time_seconds asc,a.created_at asc limit 1),
+  (select a.deaths from public.attempts a where a.user_id=keys.user_id and a.piece=keys.piece and a.diff=keys.diff and a.level=keys.level order by a.deaths asc,a.time_seconds asc,a.created_at asc limit 1),
+  (select a.created_at from public.attempts a where a.user_id=keys.user_id and a.piece=keys.piece and a.diff=keys.diff and a.level=keys.level order by a.deaths asc,a.time_seconds asc,a.created_at asc limit 1)
+from (select distinct user_id,piece,diff,level from public.attempts where piece in ('peon','caballo')) keys
+join public.profiles p on p.id=keys.user_id
+on conflict(user_id,piece,diff,level) do nothing;
