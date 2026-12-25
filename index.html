@@ -954,7 +954,6 @@ async function logout() {
   if (dcPresenceTimer) clearInterval(dcPresenceTimer);
   if (dcMessageTimer) clearInterval(dcMessageTimer);
   dcPresenceTimer=null; dcMessageTimer=null; dcMessageIds.clear();
-  const oldUserId=dcAuthUserId;
   dcAuthUserId=null; playerName='';
   store('dc-name','');
   document.getElementById('menu-player').textContent='';
@@ -967,10 +966,7 @@ async function logout() {
     catch(e) { console.warn('La sesión se cerró localmente; el servidor no respondió.',e); }
   }
   try {
-    for(let i=localStorage.length-1;i>=0;i--){
-      const key=localStorage.key(i);
-      if(key && key.startsWith('sb-') && key.endsWith('-auth-token')) localStorage.removeItem(key);
-    }
+    localStorage.removeItem('sb-keumwwerciytwzybrhnh-auth-token');
   } catch(e) {}
 }
 let runs = [];
