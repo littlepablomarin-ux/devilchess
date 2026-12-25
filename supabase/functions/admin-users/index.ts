@@ -157,6 +157,17 @@ Deno.serve(async (req: Request) => {
       return json({ users: visibleUsers, totalAttempts: totalAttempts || 0 });
     }
 
+    if (action === "delete_world_record") {
+      if (!isCentral) return json({error:"Solo ADMIN CENTRAL puede borrar registros del ranking."},403);
+      const recordId=Number(body.recordId);
+      if(!Number.isSafeInteger(recordId)||recordId<=0)return json({error:"Identificador de registro no válido."},400);
+      const {data:deleted,error}=await admin.from("world_records").delete().eq("id",recordId).select("id").maybeSingle();
+      if(error)throw error;
+      if(!deleted)return json({error:"Ese registro ya no existe."},404);
+      await audit("delete_world_record",{recordId});
+      return json({success:true,recordId});
+    }
+
     if (!targetId && action !== "set_admin_by_username") return json({ error: "Falta el identificador de la cuenta." }, 400);
 
     if (action === "get_user") {
