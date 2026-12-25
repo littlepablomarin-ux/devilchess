@@ -224,12 +224,22 @@ main{width:min(1180px,94vw);margin:38px auto 70px}.brand{letter-spacing:.18em;co
   try{
    if(action==='role'){
     if(profile.username==='PMS'){msg('La cuenta PMS está protegida.',true);return;}
-    el('createAdminPanel').classList.remove('hidden');
-    el('newAdminUser').value=profile.username||'';
-    el('newAdminPass').value='';
-    el('newAdminRole').value='admin';
-    el('createAdminMsg').textContent='Cuenta seleccionada: '+(profile.username||'')+'. Puedes cambiar el usuario si lo necesitas.';
-    el('createAdminPanel').scrollIntoView({behavior:'smooth',block:'center'});
+    if(profile.role==='admin'||profile.role==='central_admin'){
+     const oldRole=profile.role;
+     const label=oldRole==='central_admin'?'ADMIN CENTRAL':'ADMIN';
+     if(!confirm('¿Quitar el rango '+label+' a '+(profile.username||'esta cuenta')+'? Pasará a ser un jugador normal.'))return;
+     await adminAction({action:'set_role',userId:selectedPlayerId,role:'player'});
+     msg('Rango retirado. '+(profile.username||'La cuenta')+' ahora es un jugador normal.');
+    }else{
+     el('createAdminPanel').classList.remove('hidden');
+     el('newAdminUser').value=profile.username||'';
+     el('newAdminPass').value='';
+     el('newAdminRole').value='admin';
+     updateAdminCredentialField();
+     el('createAdminMsg').textContent='Cuenta seleccionada: '+(profile.username||'')+'. Puedes cambiar el usuario si lo necesitas.';
+     el('createAdminPanel').scrollIntoView({behavior:'smooth',block:'center'});
+     return;
+    }
    }else if(action==='ban'){
     const ban=!profile.is_banned;
     if(!confirm(ban?'¿Bloquear esta cuenta?':'¿Desbloquear esta cuenta?'))return;
