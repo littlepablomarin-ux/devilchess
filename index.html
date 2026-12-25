@@ -1496,7 +1496,7 @@ const Bishop = {
     if (!this.lv) return;
     const p = this.p, lv = this.lv;
     this.t++;
-    const dir = (keys['ArrowRight'] ? 1 : 0) - (keys['ArrowLeft'] ? 1 : 0);
+    const dir = ((keys['ArrowRight'] || keys['KeyD']) ? 1 : 0) - ((keys['ArrowLeft'] || keys['KeyA']) ? 1 : 0);
     if (dir) p.face = dir;
 
     /* Cambio de perspectiva: W aleja (más pequeño), S acerca */
