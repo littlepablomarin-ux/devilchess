@@ -456,9 +456,10 @@ create table if not exists public.world_records (
   time_at timestamptz not null default now(),
   least_deaths integer not null check (least_deaths >= 0),
   deaths_at timestamptz not null default now(),
-  unique(user_id,piece,diff,level),
+  -- Multiple rows per player and level are intentional: every completed attempt can rank.
   check ((piece='peon' and diff in ('easy','normal','hard')) or (piece='caballo' and diff='-'))
 );
+alter table public.world_records drop constraint if exists world_records_user_id_piece_diff_level_key;
 create index if not exists world_records_time_idx on public.world_records(piece,diff,level,best_time,least_deaths,time_at);
 create index if not exists world_records_deaths_idx on public.world_records(piece,diff,level,least_deaths,best_time,deaths_at);
 alter table public.world_records enable row level security;
@@ -473,9 +474,7 @@ as $function$
 declare
   v_user uuid := auth.uid();
   v_name text;
-  v_old public.world_records%rowtype;
-  v_time_updated boolean;
-  v_deaths_updated boolean;
+  v_record_id bigint;
   v_best_time numeric(8,1);
   v_time_at timestamptz;
   v_least_deaths integer;
@@ -490,35 +489,38 @@ begin
   if p_level < 1 or p_level > 10 or p_time < 0 or p_deaths < 0 then raise exception 'Registro no válido.'; end if;
   select coalesce(username,'Jugador') into v_name from public.profiles where id=v_user;
   if v_name is null then raise exception 'No se encontró el perfil del jugador.'; end if;
-  select * into v_old from public.world_records where user_id=v_user and piece=p_piece and diff=p_diff and level=p_level;
-  if found then
-    v_time_updated := p_time < v_old.best_time;
-    v_deaths_updated := p_deaths < v_old.least_deaths;
-  else
-    v_time_updated := true;
-    v_deaths_updated := true;
-  end if;
+
+  -- Each completed attempt is its own row, even when the same player already
+  -- occupies other positions in this level's leaderboard.
   insert into public.world_records(user_id,username,piece,diff,level,best_time,time_at,least_deaths,deaths_at)
   values(v_user,v_name,p_piece,p_diff,p_level,p_time,now(),p_deaths,now())
-  on conflict(user_id,piece,diff,level) do update set
-    username=excluded.username,
-    best_time=least(public.world_records.best_time,excluded.best_time),
-    time_at=case when excluded.best_time < public.world_records.best_time then now() else public.world_records.time_at end,
-    least_deaths=least(public.world_records.least_deaths,excluded.least_deaths),
-    deaths_at=case when excluded.least_deaths < public.world_records.least_deaths then now() else public.world_records.deaths_at end;
-  select best_time,time_at,least_deaths,deaths_at into v_best_time,v_time_at,v_least_deaths,v_deaths_at
-    from public.world_records where user_id=v_user and piece=p_piece and diff=p_diff and level=p_level;
+  returning id,best_time,time_at,least_deaths,deaths_at
+    into v_record_id,v_best_time,v_time_at,v_least_deaths,v_deaths_at;
+
   select count(*)+1 into v_time_rank from public.world_records w
     where w.piece=p_piece and w.diff=p_diff and w.level=p_level
-      and (w.best_time,w.least_deaths,w.time_at)<(v_best_time,v_least_deaths,v_time_at);
+      and (w.best_time,w.least_deaths,w.time_at,w.id)<(v_best_time,v_least_deaths,v_time_at,v_record_id);
   select count(*)+1 into v_deaths_rank from public.world_records w
     where w.piece=p_piece and w.diff=p_diff and w.level=p_level
-      and (w.least_deaths,w.best_time,w.deaths_at)<(v_least_deaths,v_best_time,v_deaths_at);
-  return jsonb_build_object('time_updated',v_time_updated,'deaths_updated',v_deaths_updated,'time_rank',v_time_rank,'deaths_rank',v_deaths_rank);
+      and (w.least_deaths,w.best_time,w.deaths_at,w.id)<(v_least_deaths,v_best_time,v_deaths_at,v_record_id);
+  return jsonb_build_object('time_updated',true,'deaths_updated',true,'time_rank',v_time_rank,'deaths_rank',v_deaths_rank,'record_id',v_record_id);
 end;
 $function$;
 revoke all on function public.submit_world_record(text,text,integer,numeric,integer) from public,anon;
 grant execute on function public.submit_world_record(text,text,integer,numeric,integer) to authenticated;
+
+-- Backfill every historical online attempt, while preserving the previous best-only rows.
+insert into public.world_records(user_id,username,piece,diff,level,best_time,time_at,least_deaths,deaths_at)
+select a.user_id,coalesce(p.username,'Jugador'),a.piece,a.diff,a.level,a.time_seconds,a.created_at,a.deaths,a.created_at
+from public.attempts a
+join public.profiles p on p.id=a.user_id
+where a.piece in ('peon','caballo')
+  and not exists (
+    select 1 from public.world_records w
+    where w.user_id=a.user_id and w.piece=a.piece and w.diff=a.diff and w.level=a.level
+      and w.best_time=a.time_seconds and w.time_at=a.created_at
+      and w.least_deaths=a.deaths and w.deaths_at=a.created_at
+  );
 
 -- Populate the world leaderboard from previously saved online attempts.
 insert into public.world_records(user_id,username,piece,diff,level,best_time,time_at,least_deaths,deaths_at)
