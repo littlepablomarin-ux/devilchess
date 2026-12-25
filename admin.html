@@ -70,12 +70,12 @@ main{width:min(1180px,94vw);margin:38px auto 70px}.brand{letter-spacing:.18em;co
  async function refresh(){
   msg('Actualizando estadísticas…');
   const [p,a,g]=await Promise.all([
-   client.from('profiles').select('id,username,role,created_at,last_seen,current_piece,current_level,current_diff').order('created_at',{ascending:false}),
+   adminAction({action:'list_users'}),
    client.from('attempts').select('id,user_id,piece,diff,level,time_seconds,deaths,created_at').order('created_at',{ascending:false}).limit(10000),
    client.from('progress_entries').select('*').order('sort_order').order('entry_date')
   ]);
-  if(p.error||a.error||g.error){msg([p.error?.message,a.error?.message,g.error?.message].filter(Boolean).join(' · '),true);return}
-  profiles=p.data||[];attempts=a.data||[];
+  if(a.error||g.error){msg([a.error?.message,g.error?.message].filter(Boolean).join(' · '),true);return}
+  profiles=p.users||[];attempts=a.data||[];
   el('userCount').textContent=profiles.length;
   const week=Date.now()-7*86400000;
   el('activeCount').textContent=profiles.filter(x=>x.last_seen&&new Date(x.last_seen).getTime()>week).length;
