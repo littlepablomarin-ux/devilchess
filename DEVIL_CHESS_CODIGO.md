@@ -1,18 +1,11 @@
-# DEVIL CHESS — Código completo actualizado (v2.0 · panel admin recuperado)
+# DEVIL CHESS — Código completo actualizado (v2.1 · rangos y progreso protegido)
 
-Versión anterior al alfil, con panel de administración y acceso desde la D del título.
-
-- **Piezas jugables:** peón y caballo; el motor del alfil no está incluido.
-- **Acceso admin:** pulsar o enfocar la D del título y pulsar Enter/Espacio abre `admin.html`.
-- **Administrador:** cuenta `PMS`, con rol `admin` en Supabase. Se accede con `ADMIN_DC_PMS` y la contraseña privada de esa cuenta.
-- **Seguridad:** las contraseñas no se guardan ni se muestran en el HTML; Supabase valida el acceso.
-- **Dashboard:** estadísticas, lista de cuentas y ficha individual con todas las partidas, datos de registro, correo interno, última actividad y estado conectado/desconectado.
-- **Gestión de cuentas:** cambiar rol, bloquear/desbloquear, editar perfil, enviar mensajes internos, generar enlace de recuperación y eliminar cuentas.
-- **Seguridad:** acciones administrativas mediante Edge Function protegida; la contraseña nunca se puede consultar. Los bloqueos se comprueban también durante una sesión activa.
-- **Actividad:** presencia actualizada periódicamente, bandeja de mensajes y registro de acciones administrativas.
-- **Cuentas:** registro e inicio de sesión con Supabase; las cuentas locales antiguas pueden seguir entrando sin sincronización.
-- **Partidas:** los intentos completados se sincronizan cuando se usa una cuenta en la nube.
-- **Progreso:** se carga desde `progress_entries` y se puede editar desde el panel.
+- **Cuentas administrativas:** ADMIN CENTRAL puede crear cuentas desde el dashboard con usuario, contraseña inicial y selección entre ADMIN y ADMIN CENTRAL.
+- **ADMIN:** dashboard de solo consulta, sin fichas personales ni acciones de gestión.
+- **ADMIN CENTRAL:** gestión de usuarios, rangos y progreso. PMS permanece protegido.
+- **PRIVILEGIADO:** permiso especial para saltar niveles, sin acceso al dashboard.
+- **Niveles:** cada cuenta guarda sus desbloqueos de peón y caballo en Supabase. Los jugadores normales solo pueden abrir niveles desbloqueados y no pueden saltar desde la pausa.
+- **Seguridad:** validación de roles en la Edge Function; las contraseñas no se muestran ni se guardan en el HTML.
 
 ```html
 <!DOCTYPE html>
@@ -236,7 +229,7 @@ button.btn.current{background:#ff2244;border-color:#ff2244}
     <h2>PAUSA</h2>
     <button class="btn" onclick="resumeGame()">CONTINUAR</button>
     <button class="btn" onclick="restartLevel()">REINTENTAR</button>
-    <button class="btn" onclick="nextLevel()">SALTAR NIVEL</button>
+    <button class="btn" id="pause-skip" onclick="nextLevel()">SALTAR NIVEL</button>
     <button class="btn" onclick="quitToMenu()">MENÚ</button>
   </div>
   <div id="death" class="screen">
@@ -376,6 +369,7 @@ function beginIntroLevel() {
   beginLevelNow();
 }
 function beginLevelNow() {
+  if(!allowedLevel(mode,currentLevel)){showScreen('select');return;}
   levelSnapshot = {ids:[...survivingPawnIds], revived:firstDeathRevived, deaths};
   loadLevel(currentLevel);
   document.querySelectorAll('.screen').forEach(s => s.classList.remove('active'));
@@ -411,7 +405,7 @@ function nextLevel() {
 }
 function restartLevel() { extraLives = mode === 'pawn' ? DIFF[difficulty].lives : 0; if (mode==='pawn') { survivingPawnIds=[...levelSnapshot.ids]; firstDeathRevived=levelSnapshot.revived; deaths=levelSnapshot.deaths; } loadLevel(currentLevel); document.querySelectorAll('.screen').forEach(s => s.classList.remove('active')); document.getElementById('hud').style.display='flex'; state='play'; paused=false; levelStart=performance.now(); }
 function resumeGame() { paused=false; document.querySelectorAll('.screen').forEach(s => s.classList.remove('active')); document.getElementById('hud').style.display='flex'; state='play'; }
-function pauseGame() { if (state !== 'play') return; paused=true; showScreen('pause'); }
+function pauseGame() { if (state !== 'play') return; paused=true; showScreen('pause'); const skip=document.getElementById('pause-skip'); if(skip)skip.style.display=canSkipLevels()?'inline-block':'none'; }
 function quitToMenu() { showScreen('menu'); state='menu'; }
 
 function updateHUD() {
