@@ -307,3 +307,114 @@ as $$
   select exists(select 1 from public.profiles
     where id=(select auth.uid()) and role='central_admin');
 $$;
+
+
+-- DEVILS, cosmetics and player-to-admin messages (v2.6)
+alter table public.profiles
+  add column if not exists devils integer not null default 0 check (devils >= 0),
+  add column if not exists owned_cosmetics text[] not null default array['background:default','skin:default'],
+  add column if not exists equipped_background text not null default 'default',
+  add column if not exists equipped_skin text not null default 'default';
+
+create table if not exists public.devil_level_rewards (
+  id bigint generated always as identity primary key,
+  user_id uuid not null references public.profiles(id) on delete cascade,
+  piece text not null check (piece in ('pawn','knight')),
+  level integer not null check (level between 1 and 10),
+  difficulty text not null check (difficulty in ('easy','normal','hard')),
+  reward integer not null check (reward in (5,10,20)),
+  created_at timestamptz not null default now(),
+  unique(user_id,piece,level)
+);
+alter table public.devil_level_rewards enable row level security;
+revoke all on public.devil_level_rewards from anon, authenticated;
+grant select on public.devil_level_rewards to authenticated;
+drop policy if exists "Players read own devil rewards" on public.devil_level_rewards;
+create policy "Players read own devil rewards" on public.devil_level_rewards
+  for select to authenticated using (user_id = (select auth.uid()) or public.is_admin());
+
+create or replace function public.claim_level_devils(p_piece text, p_difficulty text, p_level integer)
+returns jsonb language plpgsql security definer set search_path = ''
+as $$
+declare v_user uuid := auth.uid(); v_reward integer; v_inserted bigint; v_balance integer;
+begin
+  if v_user is null then raise exception 'Debes iniciar sesión.'; end if;
+  if p_piece not in ('pawn','knight') then raise exception 'Pieza no válida.'; end if;
+  if p_difficulty not in ('easy','normal','hard') then raise exception 'Dificultad no válida.'; end if;
+  if p_level < 1 or p_level > 10 then raise exception 'Nivel no válido.'; end if;
+  v_reward := case p_difficulty when 'easy' then 5 when 'normal' then 10 else 20 end;
+  insert into public.devil_level_rewards(user_id,piece,level,difficulty,reward)
+  values(v_user,p_piece,p_level,p_difficulty,v_reward)
+  on conflict(user_id,piece,level) do nothing returning id into v_inserted;
+  if v_inserted is not null then
+    update public.profiles set devils = devils + v_reward, updated_at = now() where id = v_user;
+  end if;
+  select devils into v_balance from public.profiles where id = v_user;
+  return jsonb_build_object('awarded',coalesce(v_inserted is not null,false),'reward',case when v_inserted is not null then v_reward else 0 end,'balance',coalesce(v_balance,0));
+end;
+$$;
+revoke all on function public.claim_level_devils(text,text,integer) from public, anon;
+grant execute on function public.claim_level_devils(text,text,integer) to authenticated;
+
+create or replace function public.purchase_cosmetic(p_item_id text)
+returns jsonb language plpgsql security definer set search_path = ''
+as $$
+declare v_user uuid := auth.uid(); v_cost integer; v_balance integer; v_owned text[];
+begin
+  if v_user is null then raise exception 'Debes iniciar sesión.'; end if;
+  if p_item_id='background:ember' then v_cost:=50;
+  elsif p_item_id='background:frost' then v_cost:=75;
+  elsif p_item_id='background:void' then v_cost:=100;
+  elsif p_item_id='skin:ruby' then v_cost:=40;
+  elsif p_item_id='skin:ice' then v_cost:=60;
+  elsif p_item_id='skin:gold' then v_cost:=90;
+  else raise exception 'Cosmético no válido.'; end if;
+  select devils,owned_cosmetics into v_balance,v_owned from public.profiles where id=v_user for update;
+  if p_item_id=any(coalesce(v_owned,array[]::text[])) then return jsonb_build_object('purchased',false,'reason','owned','balance',coalesce(v_balance,0)); end if;
+  if coalesce(v_balance,0)<v_cost then return jsonb_build_object('purchased',false,'reason','funds','balance',coalesce(v_balance,0),'cost',v_cost); end if;
+  update public.profiles set devils=devils-v_cost,owned_cosmetics=array_append(owned_cosmetics,p_item_id),updated_at=now() where id=v_user returning devils into v_balance;
+  return jsonb_build_object('purchased',true,'cost',v_cost,'balance',v_balance);
+end;
+$$;
+revoke all on function public.purchase_cosmetic(text) from public, anon;
+grant execute on function public.purchase_cosmetic(text) to authenticated;
+
+create or replace function public.equip_cosmetic(p_kind text,p_item text)
+returns jsonb language plpgsql security definer set search_path = ''
+as $$
+declare v_user uuid := auth.uid(); v_key text; v_owned text[];
+begin
+  if v_user is null then raise exception 'Debes iniciar sesión.'; end if;
+  if p_kind not in ('background','skin') then raise exception 'Tipo no válido.'; end if;
+  if p_item not in ('default','ember','frost','void','ruby','ice','gold') then raise exception 'Cosmético no válido.'; end if;
+  if p_item<>'default' and ((p_kind='background' and p_item not in ('ember','frost','void')) or (p_kind='skin' and p_item not in ('ruby','ice','gold'))) then raise exception 'Ese cosmético no pertenece a esta categoría.'; end if;
+  v_key:=p_kind||':'||p_item;
+  select owned_cosmetics into v_owned from public.profiles where id=v_user;
+  if not (v_key=any(coalesce(v_owned,array[]::text[]))) then raise exception 'Todavía no has comprado ese cosmético.'; end if;
+  if p_kind='background' then update public.profiles set equipped_background=p_item,updated_at=now() where id=v_user;
+  else update public.profiles set equipped_skin=p_item,updated_at=now() where id=v_user; end if;
+  return jsonb_build_object('equipped',true,'kind',p_kind,'item',p_item);
+end;
+$$;
+revoke all on function public.equip_cosmetic(text,text) from public, anon;
+grant execute on function public.equip_cosmetic(text,text) to authenticated;
+
+create or replace function public.guard_player_economy_fields()
+returns trigger language plpgsql set search_path = ''
+as $$
+begin
+  if auth.uid()=old.id and current_user<>'postgres' and
+    (new.devils is distinct from old.devils or new.owned_cosmetics is distinct from old.owned_cosmetics or
+     new.equipped_background is distinct from old.equipped_background or new.equipped_skin is distinct from old.equipped_skin) then
+    raise exception 'Los devils y cosméticos solo se modifican mediante las funciones del juego.';
+  end if;
+  return new;
+end;
+$$;
+drop trigger if exists guard_player_economy_fields on public.profiles;
+create trigger guard_player_economy_fields before update on public.profiles
+for each row execute function public.guard_player_economy_fields();
+
+drop policy if exists "Players send messages to admins" on public.player_messages;
+create policy "Players send messages to admins" on public.player_messages
+  for insert to authenticated with check (user_id=(select auth.uid()) and sent_by is null);
