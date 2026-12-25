@@ -779,10 +779,51 @@ const dcConfig = window.DEVIL_CHESS_SUPABASE || {};
 const dcSupabase = window.supabase && dcConfig.url && dcConfig.anonKey
   ? window.supabase.createClient(dcConfig.url, dcConfig.anonKey) : null;
 
+
+let dcPresenceTimer=null, dcMessageTimer=null, dcMessageIds=new Set();
+function dcToast(message){
+  let box=document.getElementById('dc-admin-message');
+  if(!box){
+    box=document.createElement('div');box.id='dc-admin-message';
+    box.style.cssText='position:fixed;z-index:99999;right:18px;top:18px;max-width:min(390px,90vw);background:#14243a;border:1px solid #61c7ff;border-radius:12px;padding:14px 16px;color:#f4f7ff;box-shadow:0 12px 35px #0008;font:14px/1.5 system-ui;display:none';
+    document.body.appendChild(box);
+  }
+  box.textContent='MENSAJE DE ADMINISTRACIÓN: '+message;
+  box.style.display='block';
+  clearTimeout(box._hideTimer);box._hideTimer=setTimeout(()=>box.style.display='none',12000);
+}
+async function touchPresence(){
+  if(!dcSupabase||!dcAuthUserId)return;
+  const now=new Date().toISOString();
+  await dcSupabase.from('profiles').update({last_seen:now,updated_at:now}).eq('id',dcAuthUserId);
+}
+async function pollPlayerMessages(){
+  if(!dcSupabase||!dcAuthUserId)return;
+  const {data,error}=await dcSupabase.from('player_messages')
+    .select('id,message,created_at').eq('user_id',dcAuthUserId).is('read_at',null)
+    .order('created_at',{ascending:true}).limit(20);
+  if(error)return;
+  for(const item of (data||[])){
+    if(dcMessageIds.has(item.id))continue;
+    dcMessageIds.add(item.id);dcToast(item.message);
+    await dcSupabase.from('player_messages').update({read_at:new Date().toISOString()}).eq('id',item.id);
+  }
+}
+function startPlayerServices(){
+  if(!dcSupabase||!dcAuthUserId)return;
+  if(dcPresenceTimer)clearInterval(dcPresenceTimer);
+  if(dcMessageTimer)clearInterval(dcMessageTimer);
+  touchPresence();pollPlayerMessages();
+  dcPresenceTimer=setInterval(()=>{if(document.visibilityState==='visible')touchPresence()},30000);
+  dcMessageTimer=setInterval(pollPlayerMessages,12000);
+  document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'){touchPresence();pollPlayerMessages()}});
+}
+
 async function loadCloudUser(authUser, displayName, migrateLocal) {
   const { data: profile, error: profileError } = await dcSupabase
-    .from('profiles').select('id,username').eq('id', authUser.id).single();
+    .from('profiles').select('id,username,is_banned').eq('id', authUser.id).single();
   if (profileError) throw profileError;
+  if (profile.is_banned) { const blocked = new Error('Esta cuenta está bloqueada por un administrador.'); blocked.code='ACCOUNT_BLOCKED'; throw blocked; }
   dcAuthUserId = authUser.id;
   playerName = profile.username || displayName;
   store('dc-name', playerName);
@@ -816,9 +857,8 @@ async function loadCloudUser(authUser, displayName, migrateLocal) {
   }));
   runs = runs.filter(r => r.name.toLowerCase() !== key).concat(mapped);
   store('dc-runs', JSON.stringify(runs));
-  await dcSupabase.from('profiles').update({
-    last_seen: new Date().toISOString(), updated_at: new Date().toISOString()
-  }).eq('id', authUser.id);
+  await touchPresence();
+  startPlayerServices();
 }
 async function syncCurrentLevel() {
   if (!dcSupabase || !dcAuthUserId) return;
@@ -865,6 +905,7 @@ async function authSubmit() {
       document.getElementById('pass-input').value = '';
       showScreen('menu');
     } catch (e) {
+      if (e.code === 'ACCOUNT_BLOCKED') { await dcSupabase.auth.signOut(); return err(e.message); }
       const localKey = n.toLowerCase(), localAccount = accounts[localKey];
       if (authMode === 'login' && localAccount?.hash && localAccount.hash === hashPass(p)) {
         dcAuthUserId = null;
@@ -1343,6 +1384,7 @@ async function bootSession() {
       } else showScreen('name');
     } catch (e) {
       console.error('No se pudo recuperar la sesión:',e);
+      if (e.code === 'ACCOUNT_BLOCKED') await dcSupabase.auth.signOut();
       showScreen('name');
     }
   } else {
