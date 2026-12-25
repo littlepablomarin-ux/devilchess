@@ -495,11 +495,13 @@ function pauseGame() { if (state !== 'play') return; paused=true; showScreen('pa
 function quitToMenu() { showScreen('menu'); state='menu'; }
 
 function updateHUD() {
+  const abilityBox = document.getElementById('ability-box');
   if (mode === 'knight') {
     document.getElementById('level-info').textContent = `Caballo · Nivel ${currentLevel}`;
-    document.getElementById('ability-box').textContent = `Muertes: ${deaths}`;
+    abilityBox.style.display = 'none';
     return;
   }
+  abilityBox.style.display = '';
   document.getElementById('level-info').textContent = `Nivel ${currentLevel} · Peones vivos: ${pawns.length}`;
   document.getElementById('ability-box').textContent = `${DIFF[difficulty].name} · Extra: ${extraLives} · Al frente: ${pawns[0] ? LETTERS[pawns[0].id] : '-'}`;
 }
@@ -1092,7 +1094,8 @@ function renameRecords(oldN, newN) {
   store('dc-records', JSON.stringify(records));
 }
 function saveScore(r) {
-  const k = '$' + playerName, old = scores[k], time = r.frames / 60;
+  const k = '
+``` + playerName, old = scores[k], time = r.frames / 60;
   scores[k] = {name:playerName, deaths:Math.min(r.deaths, old ? old.deaths : Infinity), time:Math.min(time, old ? old.time : Infinity)};
   store('dc-scores', JSON.stringify(scores));
 }
