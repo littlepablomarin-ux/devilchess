@@ -15,7 +15,8 @@
 - **Dashboard:** pestaña de ranking mundial por ficha, dificultad y nivel; los nombres abren la ficha de cada jugador.
 - **Mensajes:** cada administrador aparece por su usuario; PMS aparece como «El Creador» únicamente en mensajes.
 - **Rendimiento:** eliminada la descarga masiva de intentos y la actualización automática del dashboard cada 30 segundos.
-```html<!DOCTYPE html>
+```html
+<!DOCTYPE html>
 <html lang="es">
 <head>
 <meta charset="UTF-8">
