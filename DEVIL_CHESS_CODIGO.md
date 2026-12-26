@@ -15,8 +15,7 @@
 - **Dashboard:** pestaña de ranking mundial por ficha, dificultad y nivel; los nombres abren la ficha de cada jugador.
 - **Mensajes:** cada administrador aparece por su usuario; PMS aparece como «El Creador» únicamente en mensajes.
 - **Rendimiento:** eliminada la descarga masiva de intentos y la actualización automática del dashboard cada 30 segundos.
-```html
-<!DOCTYPE html>
+```html<!DOCTYPE html>
 <html lang="es">
 <head>
 <meta charset="UTF-8">
@@ -133,7 +132,6 @@ button.btn.current{background:#ff2244;border-color:#ff2244}
   <div id="ranking" class="screen">
     <h2>TUS PARTIDAS</h2>
     <p id="player"></p>
-    <div class="bind-tabs"><button class="btn small current" id="rk-tab-normal" onclick="rankingTab('normal')">NORMAL</button><button class="btn small" id="rk-tab-speedrun" onclick="rankingTab('speedrun')">SPEEDRUN</button></div>
     <div id="normal-ranking-content">
     <div>
       <button class="btn small" id="rk-pawn" onclick="rkPiece('pawn')">♟ PEÓN</button>
@@ -151,27 +149,36 @@ button.btn.current{background:#ff2244;border-color:#ff2244}
     </div>
     <p style="color:#888;font-size:.8rem;text-align:center">Tus 10 mejores intentos por nivel. Pulsa uno para ver su fecha y hora.<br>El tiempo cuenta desde que entras al nivel y no se reinicia al morir. Se guarda solo en este dispositivo.</p>
     </div>
-    <div id="speedrun-ranking-content" style="display:none;width:min(760px,94vw)">
-      <p style="color:#aaa;text-align:center;margin:.5rem">Clasificación local de Speedrun. Se guarda en este dispositivo.</p>
-      <div class="bind-tabs">
-        <button class="btn small current" id="sr-rank-all" onclick="speedrunRankRoute('all')">TODO</button>
-        <button class="btn small" id="sr-rank-pawn" onclick="speedrunRankRoute('pawn')">♟ PEÓN</button>
-        <button class="btn small" id="sr-rank-knight" onclick="speedrunRankRoute('knight')">♞ CABALLO</button>
-        <button class="btn small" id="sr-rank-bishop" onclick="speedrunRankRoute('bishop')">♝ ALFIL</button>
-      </div>
-      <h3 id="sr-rank-title" style="text-align:center">TODO EL JUEGO</h3>
-      <div class="ranks"><div><h3>MEJORES TIEMPOS</h3><ol id="sr-rank-time"></ol></div><div><h3>MENOS MUERTES</h3><ol id="sr-rank-deaths"></ol></div></div>
-    </div>
     <button class="btn" onclick="showScreen('menu')">CONTINUAR</button>
   </div>
   <div id="speedrun" class="screen">
     <h2>SPEEDRUN</h2>
-    <p style="color:#aaa;text-align:center;margin:.6rem 0 1rem">Completa los 10 niveles de una ficha o todo el juego. El cronómetro y las muertes no se reinician entre niveles.</p>
+    <p style="color:#aaa;text-align:center;margin:.6rem 0 1rem">¿Qué quieres hacer?</p>
+    <button class="btn" onclick="showScreen('speedrun-play')">JUGAR</button>
+    <button class="btn" onclick="openSpeedrunRanking()">RANKING</button>
+    <button class="btn small" onclick="showScreen('menu')">VOLVER</button>
+  </div>
+  <div id="speedrun-play" class="screen">
+    <h2>SPEEDRUN · JUGAR</h2>
+    <p style="color:#aaa;text-align:center;margin:.6rem 0 1rem">Elige el recorrido. El cronómetro y las muertes no se reinician entre niveles.</p>
     <button class="btn" onclick="startSpeedrun('all')">TODO EL JUEGO · 30 NIVELES</button>
     <button class="btn" onclick="startSpeedrun('pawn')">♟ PEÓN · 10 NIVELES</button>
     <button class="btn" onclick="startSpeedrun('knight')">♞ CABALLO · 10 NIVELES</button>
     <button class="btn" onclick="startSpeedrun('bishop')">♝ ALFIL · 10 NIVELES</button>
-    <button class="btn small" onclick="showScreen('menu')">VOLVER</button>
+    <button class="btn small" onclick="showScreen('speedrun')">ATRÁS</button>
+  </div>
+  <div id="speedrun-rank" class="screen">
+    <h2>SPEEDRUN · RANKING</h2>
+    <p style="color:#aaa;text-align:center;margin:.5rem">Clasificación local. Se guarda en este dispositivo.</p>
+    <div class="bind-tabs">
+      <button class="btn small current" id="sr-rank-all" onclick="speedrunRankRoute('all')">TODO</button>
+      <button class="btn small" id="sr-rank-pawn" onclick="speedrunRankRoute('pawn')">♟ PEÓN</button>
+      <button class="btn small" id="sr-rank-knight" onclick="speedrunRankRoute('knight')">♞ CABALLO</button>
+      <button class="btn small" id="sr-rank-bishop" onclick="speedrunRankRoute('bishop')">♝ ALFIL</button>
+    </div>
+    <h3 id="sr-rank-title" style="text-align:center">TODO EL JUEGO</h3>
+    <div class="ranks"><div><h3>MEJORES TIEMPOS</h3><ol id="sr-rank-time"></ol></div><div><h3>MENOS MUERTES</h3><ol id="sr-rank-deaths"></ol></div></div>
+    <button class="btn small" onclick="showScreen('speedrun')">ATRÁS</button>
   </div>
   <div id="levels" class="screen">
     <h2>NIVELES</h2>
@@ -470,7 +477,7 @@ function continueBishopTutorial(){document.querySelectorAll('.screen').forEach(s
 function showScreen(id) {
   document.querySelectorAll('.screen').forEach(s => s.classList.remove('active'));
   if (document.getElementById(id)) document.getElementById(id).classList.add('active');
-  document.getElementById('hud').style.display = (id === 'menu' || id === 'select' || id === 'controls' || id === 'progress' || id === 'settings' || id === 'intro' || id === 'name' || id === 'authform' || id === 'difficulty' || id === 'ranking' || id === 'speedrun' || id === 'levels') ? 'none' : 'flex';
+  document.getElementById('hud').style.display = (id === 'menu' || id === 'select' || id === 'controls' || id === 'progress' || id === 'settings' || id === 'intro' || id === 'name' || id === 'authform' || id === 'difficulty' || id === 'ranking' || id === 'speedrun' || id === 'speedrun-play' || id === 'speedrun-rank' || id === 'levels') ? 'none' : 'flex';
   state = id;
   updateDevilWalletVisibility();
   if (document.activeElement) document.activeElement.blur();
@@ -1218,14 +1225,7 @@ function finishSpeedrun(){
   showScreen('win');state='win';
   dcToast('¡Speedrun completado! Tu resultado está en el ranking Speedrun.');
 }
-function rankingTab(tab){
-  const normal=tab==='normal';
-  document.getElementById('normal-ranking-content').style.display=normal?'block':'none';
-  document.getElementById('speedrun-ranking-content').style.display=normal?'none':'block';
-  document.getElementById('rk-tab-normal').classList.toggle('current',normal);
-  document.getElementById('rk-tab-speedrun').classList.toggle('current',!normal);
-  if(!normal)renderSpeedrunRanking();
-}
+function openSpeedrunRanking(){speedrunRank='all';renderSpeedrunRanking();showScreen('speedrun-rank');}
 function speedrunRankRoute(route){speedrunRank=route;renderSpeedrunRanking();}
 function renderSpeedrunRanking(){
   for(const r of ['all','pawn','knight','bishop'])document.getElementById('sr-rank-'+r).classList.toggle('current',speedrunRank===r);
