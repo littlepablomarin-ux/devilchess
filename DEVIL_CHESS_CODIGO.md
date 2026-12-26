@@ -725,7 +725,6 @@ function update(dt) {
   if (state === 'cut') { stepParticles(dt); return; }
   if (state !== 'play' || paused) return;
   if (lvlStat) lvlStat.t += dt;
-  if (speedrun) speedrun.elapsed += dt;
   if (run) run.frames++; // 60 pasos = 1 s de juego
   if (mode === 'knight') updateKnight(); else if(mode==='bishop') updateBishop(dt); else updatePawns(dt);
   particles.forEach(pt => { pt.x += pt.vx; pt.y += pt.vy; pt.life -= dt; });
@@ -1198,7 +1197,7 @@ try{speedrunRuns=JSON.parse(localStorage.getItem('dc-speedrun-runs')||'[]');}cat
 let speedrunRank='all';
 function startSpeedrun(choice){
   const route=choice==='all'?['pawn','knight','bishop']:[choice];
-  speedrun={choice,route,index:0,elapsed:0,totalDeaths:0};
+  speedrun={choice,route,index:0,startedAt:performance.now(),totalDeaths:0};
   difficulty='normal';store('dc-diff','normal');
   startGame(1,false,route[0]);
 }
@@ -1209,7 +1208,7 @@ function advanceSpeedrun(){
   finishSpeedrun();
 }
 function finishSpeedrun(){
-  const result={name:playerName||'Invitado',route:speedrun.choice,time:speedrun.elapsed,deaths:speedrun.totalDeaths,ts:Date.now()};
+  const result={name:playerName||'Invitado',route:speedrun.choice,time:(performance.now()-speedrun.startedAt)/1000,deaths:speedrun.totalDeaths,ts:Date.now()};
   speedrunRuns.push(result);if(speedrunRuns.length>2000)speedrunRuns=speedrunRuns.slice(-2000);
   store('dc-speedrun-runs',JSON.stringify(speedrunRuns));
   document.getElementById('win-title').textContent='SPEEDRUN COMPLETADO';
@@ -1709,7 +1708,7 @@ function drawBishopWorld(){
 function drawTimer() {
   if (!lvlStat || !['play', 'pause', 'death'].includes(state)) return;
   ctx.save(); ctx.fillStyle = '#fff'; ctx.font = '16px "Segoe UI", sans-serif'; ctx.textAlign = 'center';
-  if(speedrun)ctx.fillText(`SPEEDRUN · ⏱ ${speedrun.elapsed.toFixed(1)} s · ☠ ${speedrun.totalDeaths} · ${speedrun.index*10+currentLevel}/${speedrun.route.length*10}`,W/2,26);
+  if(speedrun)ctx.fillText(`SPEEDRUN · ⏱ ${((performance.now()-speedrun.startedAt)/1000).toFixed(1)} s · ☠ ${speedrun.totalDeaths} · ${speedrun.index*10+currentLevel}/${speedrun.route.length*10}`,W/2,26);
   else ctx.fillText(`⏱ ${lvlStat.t.toFixed(1)} s · ☠ ${lvlStat.deaths}`, W / 2, 26);
   ctx.restore();
 }
