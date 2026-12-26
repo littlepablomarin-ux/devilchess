@@ -449,7 +449,7 @@ create table if not exists public.world_records (
   id bigint generated always as identity primary key,
   user_id uuid not null references public.profiles(id) on delete cascade,
   username text not null,
-  piece text not null check (piece in ('peon','caballo')),
+  piece text not null check (piece in ('peon','caballo','alfil')),
   diff text not null check (diff in ('easy','normal','hard','-')),
   level integer not null check (level between 1 and 10),
   best_time numeric(8,1) not null check (best_time >= 0),
@@ -457,7 +457,7 @@ create table if not exists public.world_records (
   least_deaths integer not null check (least_deaths >= 0),
   deaths_at timestamptz not null default now(),
   -- Multiple rows per player and level are intentional: every completed attempt can rank.
-  check ((piece='peon' and diff in ('easy','normal','hard')) or (piece='caballo' and diff='-'))
+  check ((piece='peon' and diff in ('easy','normal','hard')) or (piece in ('caballo','alfil') and diff='-'))
 );
 alter table public.world_records drop constraint if exists world_records_user_id_piece_diff_level_key;
 create index if not exists world_records_time_idx on public.world_records(piece,diff,level,best_time,least_deaths,time_at);
@@ -483,9 +483,9 @@ declare
   v_deaths_rank integer;
 begin
   if v_user is null then raise exception 'Debes iniciar sesión.'; end if;
-  if p_piece not in ('peon','caballo') then raise exception 'Ficha no válida.'; end if;
+  if p_piece not in ('peon','caballo','alfil') then raise exception 'Ficha no válida.'; end if;
   if p_piece='peon' and p_diff not in ('easy','normal','hard') then raise exception 'Dificultad no válida.'; end if;
-  if p_piece='caballo' and p_diff<>'-' then raise exception 'Dificultad no válida.'; end if;
+  if p_piece in ('caballo','alfil') and p_diff<>'-' then raise exception 'Dificultad no válida.'; end if;
   if p_level < 1 or p_level > 10 or p_time < 0 or p_deaths < 0 then raise exception 'Registro no válido.'; end if;
   select coalesce(username,'Jugador') into v_name from public.profiles where id=v_user;
   if v_name is null then raise exception 'No se encontró el perfil del jugador.'; end if;
@@ -514,7 +514,7 @@ insert into public.world_records(user_id,username,piece,diff,level,best_time,tim
 select a.user_id,coalesce(p.username,'Jugador'),a.piece,a.diff,a.level,a.time_seconds,a.created_at,a.deaths,a.created_at
 from public.attempts a
 join public.profiles p on p.id=a.user_id
-where a.piece in ('peon','caballo')
+where a.piece in ('peon','caballo','alfil')
   and not exists (
     select 1 from public.world_records w
     where w.user_id=a.user_id and w.piece=a.piece and w.diff=a.diff and w.level=a.level
