@@ -528,7 +528,7 @@ function quitToMenu() { showScreen('menu'); state='menu'; }
 
 function updateHUD() {
   const abilityBox = document.getElementById('ability-box');
-  if (mode === 'bishop') { document.getElementById('level-info').textContent='Alfil · Nivel '+currentLevel; abilityBox.style.display=''; abilityBox.textContent='Dash · Perspectiva'; return; }
+  if (mode === 'bishop') { document.getElementById('level-info').textContent='Alfil · Nivel '+currentLevel; abilityBox.style.display='none'; return; }
   if (mode === 'knight') {
     document.getElementById('level-info').textContent = `Caballo · Nivel ${currentLevel}`;
     abilityBox.style.display = 'none';
@@ -1264,7 +1264,7 @@ const KNIGHT_RULES = `
 function setIntroText() {
   const k = mode === 'knight', isBishop = mode === 'bishop';
   document.getElementById('intro-title').textContent = isBishop ? 'EL ALFIL' : k ? 'EL CABALLO' : 'ANTES DE EMPEZAR';
-  document.getElementById('intro-lead').textContent = isBishop ? 'Velocidad, impulso y perspectiva.' : k ? 'Los peones han caído. Ahora queda una sola pieza: la que salta.' : 'Una pieza. Dieciséis peones. Cada sacrificio cuenta.';
+  document.getElementById('intro-lead').textContent = isBishop ? 'Impulso y perspectiva.' : k ? 'Los peones han caído. Ahora queda una sola pieza: la que salta.' : 'Una pieza. Dieciséis peones. Cada sacrificio cuenta.';
   document.getElementById('intro-rules').innerHTML = isBishop ? BISHOP_RULES : k ? KNIGHT_RULES : PAWN_RULES;
   document.getElementById('intro-hint').textContent = isBishop ? '¡Prepárate para dominar el impulso!' : k ? 'Observa cómo cae el caballo...' : 'Observa cómo llega tu primer peón...';
   const b = document.getElementById('intro-start'); b.disabled = true; b.textContent = 'ESPERA...';
@@ -1568,7 +1568,7 @@ function generateBishopLevel(n){
  if(gravityFlipAt)platforms.push({x:gravityFlipAt,y:70,w:d.len-gravityFlipAt,h:38,ceiling:true});
  return {length:d.len,platforms,spikes,fallers,depthHazards,gravityFlipAt,goal:{x:d.len-62,y:gravityFlipAt?90:380,w:28,h:40},startX:35,startY:390,deathY:650};
 }
-function makeBishop(L){return{x:L.startX,y:L.startY,w:BW,h:BH,vx:0,vy:0,onGround:false,face:1,speed:0,dashUntil:0,dashReadyAt:0,dashDir:1,secondDash:true,airTime:0,depth:.5,gravity:1,flipped:false};}
+function makeBishop(L){return{x:L.startX,y:L.startY,w:BW,h:BH,vx:0,vy:0,onGround:false,face:1,dashUntil:0,dashReadyAt:0,dashDir:1,secondDash:true,airTime:0,depth:.5,gravity:1,flipped:false};}
 function killBishop(){if(!bishop)return;addDeath();spawnParticles(bishop.x+11,bishop.y+15,22,'#d7c36a');playTone(120,.2,'sawtooth',.16);die();}
 function continueBishopTutorial(){document.querySelectorAll('.screen').forEach(s=>s.classList.remove('active'));document.getElementById('hud').style.display='flex';state='play';paused=false;updateDevilWalletVisibility();}
 function updateBishop(dt){
@@ -1584,7 +1584,7 @@ function updateBishop(dt){
  }
  if(climbQueued){if(b.onGround){b.vy=-11.5;b.onGround=false;b.airTime=0;b.secondDash=true;playTone(420,.08,'square',.06);}climbQueued=false;}
  const dashing=now<b.dashUntil;
- if(!dashing){if(dir){b.speed=Math.min(8.2,b.speed+.11*step);b.vx+=(dir*b.speed-b.vx)*(b.onGround?.28:.12);}else{b.speed=Math.max(0,b.speed-.07*step);b.vx*=b.onGround?.78:.992;}}
+ if(!dashing){b.vx=dir*4.2;}
  b.vy+=(!b.onGround&&b.airTime<1.65?.22:.52)*step*b.gravity;
  b.vy=Math.max(-12,Math.min(12,b.vy));
  const oldX=b.x,oldY=b.y;
@@ -1606,7 +1606,6 @@ function updateBishop(dt){
  if(rectOverlap(b,L.goal)){completeLevel();return;}
  camera.x=Math.max(0,Math.min(L.length-W,b.x-W*.36));camera.y=0;
  document.getElementById('prog').style.width=Math.max(0,Math.min(100,b.x/(L.length-60)*100))+'%';
- const ab=document.getElementById('ability-box');if(ab)ab.textContent='Velocidad '+Math.round(b.speed*10)/10+' · Dash '+(now>=b.dashReadyAt?'LISTO':'RECARGA')+' · '+(b.depth<.35?'LEJOS':b.depth>.68?'CERCA':'MEDIO');
 }
 function drawBishop(c,x,y,w,h){
  c.save();c.translate(x+w/2,y);c.scale(w/32,h/48);c.translate(-16,0);c.fillStyle=skinFill(c,0,h);c.strokeStyle=skinStroke();c.lineWidth=2;
