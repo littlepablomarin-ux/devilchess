@@ -1539,8 +1539,8 @@ const BISHOP_SPECS=[
 function generateBishopLevel(n){
  const d=BISHOP_SPECS[n-1],ground=420,platforms=[],spikes=[],fallers=[],depthHazards=[];
  let x=0;
- for(const [gx,gw] of d.gaps||[]){if(gx>x)platforms.push({x,y:ground,w:gx-x,h:120});x=gx+gw;}
- if(x<d.len)platforms.push({x,y:ground,w:d.len-x,h:120});
+ if(!d.platformOnly){for(const [gx,gw] of d.gaps||[]){if(gx>x)platforms.push({x,y:ground,w:gx-x,h:120});x=gx+gw;}
+ if(x<d.len)platforms.push({x,y:ground,w:d.len-x,h:120});}
  for(const [px,py,pw] of d.platforms||[])platforms.push({x:px,y:py,w:pw,h:16,floating:true});
  for(const [sx,sy,sw] of d.spikes||[])spikes.push({x:sx,y:sy,w:sw,h:24,depth:null});
  for(const f of d.fallers||[])fallers.push({x:f.x,y:0,w:f.w,h:24,vy:0,trigger:f.x-170,active:false,done:false,depth:null});
