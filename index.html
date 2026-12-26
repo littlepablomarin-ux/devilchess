@@ -426,6 +426,8 @@ function selectPawn(id) {
   updateHUD();
 }
 
+function continueBishopTutorial(){document.querySelectorAll('.screen').forEach(s=>s.classList.remove('active'));document.getElementById('hud').style.display='flex';state='play';paused=false;updateDevilWalletVisibility();}
+
 function showScreen(id) {
   document.querySelectorAll('.screen').forEach(s => s.classList.remove('active'));
   if (document.getElementById(id)) document.getElementById(id).classList.add('active');
@@ -475,6 +477,7 @@ function beginLevelNow() {
   extraLives = mode === 'pawn' ? DIFF[difficulty].lives : 0;
   lvlStat = {mode, level: currentLevel, t: 0, deaths: 0, diff: difficulty};
   syncCurrentLevel();
+  if(mode==='bishop' && currentLevel===7){showScreen('bishop-tutorial');}
 }
 
 function loadLevel(n) {
@@ -940,7 +943,7 @@ async function loadCloudUser(authUser, displayName, migrateLocal) {
     .from('attempts').select('piece,diff,level,time_seconds,deaths,created_at')
     .eq('user_id', authUser.id).order('created_at');
   if (attemptsError) throw attemptsError;
-  const local = runs.filter(r => r.name.toLowerCase() === key);
+  const local = runs.filter(r => r.name.toLowerCase() === key && r.mode!=='bishop');
   if (migrateLocal && (!cloudAttempts || !cloudAttempts.length) && local.length) {
     const rows = local.map(r => ({
       user_id: authUser.id, piece: r.mode === 'pawn' ? 'peon' : 'caballo',
@@ -960,13 +963,13 @@ async function loadCloudUser(authUser, displayName, migrateLocal) {
     time: Number(a.time_seconds), deaths: a.deaths,
     ts: new Date(a.created_at).getTime()
   }));
-  runs = runs.filter(r => r.name.toLowerCase() !== key).concat(mapped);
+  runs = runs.filter(r => r.name.toLowerCase() !== key || r.mode==='bishop').concat(mapped);
   store('dc-runs', JSON.stringify(runs));
   await touchPresence();
   startPlayerServices();
 }
 async function syncCurrentLevel() {
-  if (!dcSupabase || !dcAuthUserId) return;
+  if (mode==='bishop' || !dcSupabase || !dcAuthUserId) return;
   await dcSupabase.from('profiles').update({
     current_piece: mode === 'pawn' ? 'peon' : 'caballo',
     current_level: currentLevel,
@@ -1080,7 +1083,7 @@ function recordLevel() {
   const k = playerName.toLowerCase(), old = l[k];
   l[k] = {name: playerName, time: Math.min(lvlStat.t, old ? old.time : Infinity), deaths: Math.min(lvlStat.deaths, old ? old.deaths : Infinity)};
   store('dc-records', JSON.stringify(records));
-  if (dcSupabase && dcAuthUserId) {
+  if (dcSupabase && dcAuthUserId && lvlStat.mode!=='bishop') {
     const piece=lvlStat.mode==='pawn'?'peon':'caballo',diff=lvlStat.mode==='pawn'?(lvlStat.diff||'normal'):'-',levelNo=lvlStat.level,timeValue=Math.round(lvlStat.t*10)/10,deathsValue=lvlStat.deaths;
     dcSupabase.from('attempts').insert({user_id:dcAuthUserId,piece,diff,level:levelNo,time_seconds:timeValue,deaths:deathsValue})
     .then(async({error})=>{
@@ -1120,12 +1123,12 @@ function levelsPiece(piece){levelPicker.piece=piece;renderLevels();}
 function levelsDiff(diff){levelPicker.diff=diff;renderLevels();}
 function renderLevels(){
   const p=levelPicker.piece, d=levelPicker.diff;
-  for(const piece of ['pawn','knight']) document.getElementById('levels-'+piece).classList.toggle('current',p===piece);
+  for(const piece of ['pawn','knight','bishop']) document.getElementById('levels-'+piece).classList.toggle('current',p===piece);
   document.getElementById('levels-diffs').style.display=p==='pawn'?'block':'none';
   for(const diff of ['easy','normal','hard']) document.getElementById('levels-'+diff).classList.toggle('current',d===diff);
   document.getElementById('levels-access-note').textContent=canSkipLevels()?'Acceso ADMIN: puedes jugar cualquier nivel.':'Los niveles se desbloquean al completar el anterior.';
   const grid=document.getElementById('levels-grid');
-  const unlockedMax=p==='knight'?unlockedKnight:unlocked;
+  const unlockedMax=p==='knight'?unlockedKnight:p==='bishop'?unlockedBishop:unlocked;
   grid.replaceChildren(...Array.from({length:10},(_,i)=>{
     const levelNumber=i+1, allowed=canSkipLevels()||levelNumber<=unlockedMax;
     const b=document.createElement('button');
@@ -1137,7 +1140,7 @@ function renderLevels(){
       if(p==='pawn'){
         difficulty=d;store('dc-diff',d);
         startGame(levelNumber,false,'pawn');
-      }else startGame(levelNumber,false,'knight');
+      }else startGame(levelNumber,false,p);
     };
     return b;
   }));
@@ -1148,11 +1151,11 @@ function rkPiece(p) { rk = {piece: p, diff: null, level: null}; renderRanking();
 function rkDiff(d) { rk = {piece: 'pawn', diff: d, level: null}; renderRanking(); }
 function renderRanking() {
   document.getElementById('player').textContent = `Jugador: ${playerName}`;
-  for (const p of ['pawn', 'knight']) document.getElementById('rk-' + p).classList.toggle('current', rk.piece === p);
+  for (const p of ['pawn', 'knight','bishop']) document.getElementById('rk-' + p).classList.toggle('current', rk.piece === p);
   document.getElementById('rk-diffs').style.display = rk.piece === 'pawn' ? 'block' : 'none';
   for (const d of ['easy', 'normal', 'hard']) document.getElementById('rk-' + d).classList.toggle('current', rk.diff === d);
   const lv = document.getElementById('rk-levels');
-  const showLv = rk.piece === 'knight' || (rk.piece === 'pawn' && rk.diff);
+  const showLv = rk.piece === 'knight' || rk.piece === 'bishop' || (rk.piece === 'pawn' && rk.diff);
   lv.style.display = showLv ? 'flex' : 'none';
   lv.replaceChildren(...Array.from({length: 10}, (_, i) => {
     const b = document.createElement('button');
@@ -1165,7 +1168,7 @@ function renderRanking() {
   const open = !!(showLv && rk.level);
   box.style.display = open ? 'block' : 'none';
   if (!open) return;
-  document.getElementById('rk-title').textContent = `${rk.piece === 'pawn' ? '♟ PEÓN · ' + DIFF[rk.diff].name : '♞ CABALLO'} · NIVEL ${rk.level}`;
+  document.getElementById('rk-title').textContent = `${rk.piece === 'pawn' ? '♟ PEÓN · ' + DIFF[rk.diff].name : rk.piece==='bishop'?'♝ ALFIL':'♞ CABALLO'} · NIVEL ${rk.level}`;
   const me = playerName.toLowerCase();
   const data = runs.filter(r => r.mode === rk.piece && r.level === rk.level && (rk.piece !== 'pawn' || (r.diff || 'hard') === rk.diff) && r.name.toLowerCase() === me);
   for (const [key, other, unit] of [['time', 'deaths', ' s'], ['deaths', 'time', ' muertes']]) {
