@@ -1597,7 +1597,7 @@ function drawBishop(c,x,y,w,h){
 }
 function drawBishopWorld(){
  const L=level,b=bishop,now=performance.now(),scale=.72+b.depth*.48;
- ctx.save();ctx.translate(W/2,H/2);ctx.scale(scale,scale);ctx.translate(-camera.x-W*.0,-H/2);
+ ctx.save();ctx.translate(W/2,H/2);ctx.scale(scale,scale);ctx.translate(-camera.x-W/2,-H/2);
  ctx.fillStyle='#11151d';ctx.fillRect(camera.x-30,0,L.length+80,H);
  for(const p of L.platforms){ctx.fillStyle=p.ceiling?'#525a72':p.floating?'#4c5267':'#343b50';ctx.fillRect(p.x,p.y,p.w,p.h);ctx.strokeStyle='#9299aa';ctx.lineWidth=2;ctx.strokeRect(p.x,p.y,p.w,p.h);}
  for(const z of L.spikes){ctx.fillStyle='#d82d43';for(let x=z.x;x<z.x+z.w;x+=14){ctx.beginPath();ctx.moveTo(x,z.y+z.h);ctx.lineTo(x+7,z.y);ctx.lineTo(x+14,z.y+z.h);ctx.fill();}}
