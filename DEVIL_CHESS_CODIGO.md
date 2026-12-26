@@ -470,7 +470,7 @@ function continueBishopTutorial(){document.querySelectorAll('.screen').forEach(s
 function showScreen(id) {
   document.querySelectorAll('.screen').forEach(s => s.classList.remove('active'));
   if (document.getElementById(id)) document.getElementById(id).classList.add('active');
-  document.getElementById('hud').style.display = (id === 'menu' || id === 'select' || id === 'controls' || id === 'progress' || id === 'settings' || id === 'intro' || id === 'name' || id === 'authform' || id === 'difficulty' || id === 'ranking' || id === 'levels') ? 'none' : 'flex';
+  document.getElementById('hud').style.display = (id === 'menu' || id === 'select' || id === 'controls' || id === 'progress' || id === 'settings' || id === 'intro' || id === 'name' || id === 'authform' || id === 'difficulty' || id === 'ranking' || id === 'speedrun' || id === 'levels') ? 'none' : 'flex';
   state = id;
   updateDevilWalletVisibility();
   if (document.activeElement) document.activeElement.blur();
@@ -547,7 +547,7 @@ function nextLevel() {
 function restartLevel() { extraLives = mode === 'pawn' ? DIFF[difficulty].lives : 0; if (mode==='pawn') { survivingPawnIds=[...levelSnapshot.ids]; firstDeathRevived=levelSnapshot.revived; deaths=levelSnapshot.deaths; } loadLevel(currentLevel); document.querySelectorAll('.screen').forEach(s => s.classList.remove('active')); document.getElementById('hud').style.display='flex'; state='play'; updateDevilWalletVisibility(); paused=false; levelStart=performance.now(); }
 function resumeGame() { paused=false; document.querySelectorAll('.screen').forEach(s => s.classList.remove('active')); document.getElementById('hud').style.display='flex'; state='play'; updateDevilWalletVisibility(); }
 function pauseGame() { if (state !== 'play') return; paused=true; showScreen('pause'); const skip=document.getElementById('pause-skip'); if(skip)skip.style.display=canSkipLevels()?'inline-block':'none'; }
-function quitToMenu() { showScreen('menu'); state='menu'; }
+function quitToMenu() { speedrun=null; showScreen('menu'); state='menu'; }
 
 function updateHUD() {
   const abilityBox = document.getElementById('ability-box');
