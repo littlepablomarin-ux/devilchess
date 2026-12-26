@@ -1243,11 +1243,11 @@ const KNIGHT_RULES = `
   <p><b>SALTO DE PARED</b> Si mantienes la flecha correcta en cada pared (izquierda o derecha; A / D) y estás en esa pared, al darle a Espacio subirás por esa pared.</p>
   <p><b>SIERRAS, PINCHOS Y HOYOS</b> Los hoyos de la pared tienen pinchos: si entras, mueres. Llega a la bandera.</p>`;
 function setIntroText() {
-  const k = mode === 'knight', b = mode === 'bishop';
-  document.getElementById('intro-title').textContent = b ? 'EL ALFIL' : k ? 'EL CABALLO' : 'ANTES DE EMPEZAR';
-  document.getElementById('intro-lead').textContent = b ? 'Velocidad, impulso y perspectiva.' : k ? 'Los peones han caído. Ahora queda una sola pieza: la que salta.' : 'Una pieza. Dieciséis peones. Cada sacrificio cuenta.';
-  document.getElementById('intro-rules').innerHTML = b ? BISHOP_RULES : k ? KNIGHT_RULES : PAWN_RULES;
-  document.getElementById('intro-hint').textContent = b ? '¡Prepárate para dominar el impulso!' : k ? 'Observa cómo cae el caballo...' : 'Observa cómo llega tu primer peón...';
+  const k = mode === 'knight', isBishop = mode === 'bishop';
+  document.getElementById('intro-title').textContent = isBishop ? 'EL ALFIL' : k ? 'EL CABALLO' : 'ANTES DE EMPEZAR';
+  document.getElementById('intro-lead').textContent = isBishop ? 'Velocidad, impulso y perspectiva.' : k ? 'Los peones han caído. Ahora queda una sola pieza: la que salta.' : 'Una pieza. Dieciséis peones. Cada sacrificio cuenta.';
+  document.getElementById('intro-rules').innerHTML = isBishop ? BISHOP_RULES : k ? KNIGHT_RULES : PAWN_RULES;
+  document.getElementById('intro-hint').textContent = isBishop ? '¡Prepárate para dominar el impulso!' : k ? 'Observa cómo cae el caballo...' : 'Observa cómo llega tu primer peón...';
   const b = document.getElementById('intro-start'); b.disabled = true; b.textContent = 'ESPERA...';
 }
 function stepParticles(dt) {
