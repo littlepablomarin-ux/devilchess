@@ -379,9 +379,10 @@ let mode = 'pawn';
 let currentLevel = 1;
 let unlocked = 1;
 let unlockedKnight = 1;
+let unlockedBishop = 1;
 let dcRole = 'player';
 function canSkipLevels(){return ['admin','central_admin','privileged'].includes(dcRole);}
-function allowedLevel(piece,lvl){return canSkipLevels() || lvl <= (piece==='knight'?unlockedKnight:unlocked);}
+function allowedLevel(piece,lvl){return canSkipLevels() || lvl <= (piece==='knight'?unlockedKnight:piece==='bishop'?unlockedBishop:unlocked);}
 let deaths = 0;
 let levelStart = 0;
 let lvlStat = null;
@@ -437,6 +438,7 @@ function showScreen(id) {
 function startGame(lvl, showIntro = false, m = 'pawn') {
   if(!allowedLevel(m,lvl)){alert('Todavía no has desbloqueado ese nivel.');showScreen('menu');return;}
   mode = m; introFade = false;
+  if(m==='bishop'){try{unlockedBishop=Math.max(1,Math.min(10,Number(localStorage.getItem('dc-bishop-unlocked-'+String(playerName||'guest').toLowerCase()))||1));}catch(e){unlockedBishop=1;}}
   run = (m === 'pawn' && lvl === 1) ? {deaths:0, frames:0} : null;
   initAudio();
   currentLevel = lvl;
@@ -480,6 +482,7 @@ function loadLevel(n) {
     level = generateKnightLevel(n); knight = makeKnight(level);
     camera.x = level.camMinX; camera.y = -460; particles = []; updateHUD(); return;
   }
+  if (mode === 'bishop') { level=generateBishopLevel(n); bishop=makeBishop(level); camera.x=0; camera.y=0; particles=[]; bishopDashQueued=false; updateHUD(); return; }
   level = generateLevel(n);
   createPawns(level.startX, level.startY);
   camera.x = 0; camera.y = 0;
@@ -502,6 +505,7 @@ function quitToMenu() { showScreen('menu'); state='menu'; }
 
 function updateHUD() {
   const abilityBox = document.getElementById('ability-box');
+  if (mode === 'bishop') { document.getElementById('level-info').textContent='Alfil · Nivel '+currentLevel; abilityBox.style.display=''; abilityBox.textContent='Dash · Perspectiva'; return; }
   if (mode === 'knight') {
     document.getElementById('level-info').textContent = `Caballo · Nivel ${currentLevel}`;
     abilityBox.style.display = 'none';
@@ -543,16 +547,16 @@ function generateLevel(n) {
 }
 
 const keys = {};let climbQueued=false;
-const CONTROL_DEFAULTS={pawn:{right:'ArrowRight',jump:'Space',pause:'Escape'},knight:{right:'ArrowRight',left:'ArrowLeft',jump:'Space',wallLeft:'KeyA',wallRight:'KeyD',pause:'Escape'}};
-let controlBinds={pawn:{...CONTROL_DEFAULTS.pawn},knight:{...CONTROL_DEFAULTS.knight}},controlSettingsPiece='pawn',bindingCapture=null;
-try{const saved=JSON.parse(localStorage.getItem('dc-controls')||'{}');controlBinds={pawn:{...CONTROL_DEFAULTS.pawn,...(saved.pawn||{})},knight:{...CONTROL_DEFAULTS.knight,...(saved.knight||{})}};}catch(e){}
-const CONTROL_LABELS={right:'Avanzar',left:'Mover a la izquierda',jump:'Saltar / subir',wallLeft:'Pegar a pared izquierda',wallRight:'Pegar a pared derecha',pause:'Pausa'};
-const CONTROL_CANONICAL={right:'ArrowRight',left:'ArrowLeft',jump:'Space',wallLeft:'KeyA',wallRight:'KeyD',pause:'Escape'};
-function activeControlMap(){return controlBinds[mode==='knight'?'knight':'pawn'];}
+const CONTROL_DEFAULTS={pawn:{right:'ArrowRight',jump:'Space',pause:'Escape'},knight:{right:'ArrowRight',left:'ArrowLeft',jump:'Space',wallLeft:'KeyA',wallRight:'KeyD',pause:'Escape'},bishop:{right:'ArrowRight',left:'ArrowLeft',jump:'Space',dash:'KeyQ',far:'KeyW',near:'KeyS',pause:'Escape'}};
+let controlBinds={pawn:{...CONTROL_DEFAULTS.pawn},knight:{...CONTROL_DEFAULTS.knight},bishop:{...CONTROL_DEFAULTS.bishop}},controlSettingsPiece='pawn',bindingCapture=null;
+try{const saved=JSON.parse(localStorage.getItem('dc-controls')||'{}');controlBinds={pawn:{...CONTROL_DEFAULTS.pawn,...(saved.pawn||{})},knight:{...CONTROL_DEFAULTS.knight,...(saved.knight||{})},bishop:{...CONTROL_DEFAULTS.bishop,...(saved.bishop||{})}};}catch(e){}
+const CONTROL_LABELS={right:'Avanzar',left:'Mover a la izquierda',jump:'Saltar / subir',wallLeft:'Pegar a pared izquierda',wallRight:'Pegar a pared derecha',dash:'Dash',far:'Alejarse (perspectiva)',near:'Acercarse (perspectiva)',pause:'Pausa'};
+const CONTROL_CANONICAL={right:'ArrowRight',left:'ArrowLeft',jump:'Space',wallLeft:'KeyA',wallRight:'KeyD',dash:'KeyQ',far:'KeyW',near:'KeyS',pause:'Escape'};
+function activeControlMap(){return controlBinds[mode]||controlBinds.pawn;}
 function virtualKey(code){const map=activeControlMap();const a=Object.keys(map).find(k=>map[k]===code);return a?CONTROL_CANONICAL[a]:code;}
 function codeLabel(code){return ({ArrowRight:'→',ArrowLeft:'←',Space:'ESPACIO',Escape:'ESC',KeyA:'A',KeyD:'D'})[code]||code.replace(/^Key/,'').replace(/^Digit/,'');}
 function setControlPiece(piece){controlSettingsPiece=piece;bindingCapture=null;renderControlSettings();}
-function renderControlSettings(){const h=document.getElementById('keybind-list');if(!h)return;['pawn','knight'].forEach(p=>{const b=document.getElementById('bind-'+p);if(b)b.classList.toggle('current',controlSettingsPiece===p);});const map=controlBinds[controlSettingsPiece];h.innerHTML=Object.keys(map).map(a=>'<div class="keybind-row"><span>'+CONTROL_LABELS[a]+'</span><button class="btn small" onclick="captureControl(\''+a+'\')">'+(bindingCapture&&bindingCapture.piece===controlSettingsPiece&&bindingCapture.action===a?'PULSA UNA TECLA':codeLabel(map[a]))+'</button></div>').join('');}
+function renderControlSettings(){const h=document.getElementById('keybind-list');if(!h)return;['pawn','knight','bishop'].forEach(p=>{const b=document.getElementById('bind-'+p);if(b)b.classList.toggle('current',controlSettingsPiece===p);});const map=controlBinds[controlSettingsPiece];h.innerHTML=Object.keys(map).map(a=>'<div class="keybind-row"><span>'+CONTROL_LABELS[a]+'</span><button class="btn small" onclick="captureControl(\''+a+'\')">'+(bindingCapture&&bindingCapture.piece===controlSettingsPiece&&bindingCapture.action===a?'PULSA UNA TECLA':codeLabel(map[a]))+'</button></div>').join('');}
 function captureControl(a){bindingCapture={piece:controlSettingsPiece,action:a};renderControlSettings();}
 function resetControlBinds(){controlBinds[controlSettingsPiece]={...CONTROL_DEFAULTS[controlSettingsPiece]};bindingCapture=null;store('dc-controls',JSON.stringify(controlBinds));renderControlSettings();}
 window.addEventListener('keydown',e=>{if(bindingCapture){if(e.code==='Tab'||(e.code==='Escape'&&bindingCapture.action!=='pause')){e.preventDefault();bindingCapture=null;renderControlSettings();return;}e.preventDefault();const {piece,action}=bindingCapture;const duplicate=Object.entries(controlBinds[piece]).find(([k,v])=>k!==action&&v===e.code);if(duplicate){alert('Esa tecla ya está asignada a '+CONTROL_LABELS[duplicate[0]]+'.');return;}controlBinds[piece][action]=e.code;bindingCapture=null;store('dc-controls',JSON.stringify(controlBinds));renderControlSettings();return;}const vk=virtualKey(e.code);keys[vk]=true;if(vk==='Escape'){if(state==='play')pauseGame();else if(state==='pause')resumeGame();return;}if(state!=='play')return;if(['Space','ArrowUp','ArrowDown','ArrowLeft','ArrowRight'].includes(vk))e.preventDefault();if(!e.repeat&&vk==='Space')climbQueued=true;const idx=mode==='pawn'&&e.key.length===1?LETTERS.indexOf(e.key.toUpperCase()):-1;if(idx!==-1)selectPawn(idx);});
@@ -676,7 +680,7 @@ function update(dt) {
   if (state !== 'play' || paused) return;
   if (lvlStat) lvlStat.t += dt;
   if (run) run.frames++; // 60 pasos = 1 s de juego
-  if (mode === 'knight') updateKnight(); else updatePawns(dt);
+  if (mode === 'knight') updateKnight(); else if(mode==='bishop') updateBishop(dt); else updatePawns(dt);
   particles.forEach(pt => { pt.x += pt.vx; pt.y += pt.vy; pt.life -= dt; });
   particles = particles.filter(pt => pt.life > 0);
 }
@@ -717,6 +721,7 @@ function draw() {
   if (state === 'intro') { drawIntro(performance.now()); return; }
   if (!['play','death','win','pause','cut'].includes(state)) return;
   if (mode === 'knight') { drawKnightWorld(); return; }
+  if (mode === 'bishop') { drawBishopWorld(); return; }
 
   ctx.save();
   ctx.translate(-camera.x, -camera.y);
@@ -1161,7 +1166,7 @@ function renderRanking() {
   if (!open) return;
   document.getElementById('rk-title').textContent = `${rk.piece === 'pawn' ? '♟ PEÓN · ' + DIFF[rk.diff].name : '♞ CABALLO'} · NIVEL ${rk.level}`;
   const me = playerName.toLowerCase();
-  const data = runs.filter(r => r.mode === rk.piece && r.level === rk.level && (rk.piece === 'knight' || (r.diff || 'hard') === rk.diff) && r.name.toLowerCase() === me);
+  const data = runs.filter(r => r.mode === rk.piece && r.level === rk.level && (rk.piece !== 'pawn' || (r.diff || 'hard') === rk.diff) && r.name.toLowerCase() === me);
   for (const [key, other, unit] of [['time', 'deaths', ' s'], ['deaths', 'time', ' muertes']]) {
     const top = [...data].sort((a, b) => a[key] - b[key] || a[other] - b[other]).slice(0, 10);
     document.getElementById('rank-' + key).replaceChildren(...(top.length ? top : [null]).map((e, i) => {
