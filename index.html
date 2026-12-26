@@ -118,7 +118,6 @@ button.btn.current{background:#ff2244;border-color:#ff2244}
     <div>
       <button class="btn small" id="rk-pawn" onclick="rkPiece('pawn')">♟ PEÓN</button>
       <button class="btn small" id="rk-knight" onclick="rkPiece('knight')">♞ CABALLO</button><button class="btn small" id="rk-bishop" onclick="rkPiece('bishop')">♝ ALFIL</button>
-       <button class="btn small" id="rk-bishop" onclick="rkPiece('bishop')">♝ ALFIL</button>
     </div>
     <div id="rk-diffs" style="display:none;margin-top:.5rem">
       <button class="btn small" id="rk-easy" onclick="rkDiff('easy')">FÁCIL</button>
@@ -139,7 +138,6 @@ button.btn.current{background:#ff2244;border-color:#ff2244}
     <div>
       <button class="btn small current" id="levels-pawn" onclick="levelsPiece('pawn')">♟ PEÓN</button>
       <button class="btn small" id="levels-knight" onclick="levelsPiece('knight')">♞ CABALLO</button><button class="btn small" id="levels-bishop" onclick="levelsPiece('bishop')">♝ ALFIL</button>
-       <button class="btn small" id="levels-bishop" onclick="levelsPiece('bishop')">♝ ALFIL</button>
     </div>
     <div id="levels-diffs" style="margin:.5rem 0">
       <button class="btn small" id="levels-easy" onclick="levelsDiff('easy')">FÁCIL</button>
@@ -217,7 +215,7 @@ button.btn.current{background:#ff2244;border-color:#ff2244}
        <b>← →</b> Mover. Cuanto más corres, más velocidad acumulas.<br>
        <b>ESPACIO</b> Saltar y mantenerte en el aire durante un tiempo limitado.<br>
        <b>Q</b> Dash rápido. Tiene 1,5 s de recarga. En el aire, cambia de dirección y vuelve a pulsar Q para hacer un segundo dash.<br>
-       <b>W / S</b> Alejarte / acercarte en perspectiva. Rojo = cerca; amarillo = lejos.<br>
+       <b>W / S</b> Hacer que el alfil se vea más pequeño / más grande.<br>
        <b>Esc</b> Pausa.
        </div>
       <div class="piece" hidden><b>Torre:</b> controles próximamente.</div>
@@ -237,8 +235,7 @@ button.btn.current{background:#ff2244;border-color:#ff2244}
     <div class="hud-box" id="ability-box">Peones: 16</div>
     <button class="btn small" onclick="pauseGame()">PAUSA</button>
   </div>
-  <div id="bishop-tutorial" class="screen"><h2>PERSPECTIVA</h2><p style="max-width:520px;text-align:center;line-height:1.7;color:#ddd">ROJO = cerca. AMARILLO = lejos.<br><b>W</b> te aleja y te hace más pequeño.<br><b>S</b> te acerca y te hace más grande.<br>Adapta tu profundidad para cruzar los obstáculos.</p><button class="btn" onclick="continueBishopTutorial()">ENTENDIDO</button></div>
-   <div id="bishop-tutorial" class="screen"><h2>PERSPECTIVA</h2><p style="max-width:520px;text-align:center;line-height:1.7;color:#ddd">ROJO = cerca. AMARILLO = lejos.<br><b>W</b> te aleja y te hace más pequeño.<br><b>S</b> te acerca y te hace más grande.<br>Adapta tu profundidad para cruzar los obstáculos.</p><button class="btn" onclick="continueBishopTutorial()">ENTENDIDO</button></div>
+  <div id="bishop-tutorial" class="screen"><h2>PERSPECTIVA</h2><p style="max-width:520px;text-align:center;line-height:1.7;color:#ddd"><b>W</b> te hace más pequeño.<br><b>S</b> te hace más grande.<br>Adapta tu tamaño para superar los obstáculos.</p><button class="btn" onclick="continueBishopTutorial()">ENTENDIDO</button></div>
   <div id="pause" class="screen">
     <h2>PAUSA</h2>
     <button class="btn" onclick="resumeGame()">CONTINUAR</button>
@@ -296,7 +293,7 @@ function skinFill(c,y,h){if(equippedSkin==='crystal'){const g=c.createLinearGrad
 const COSMETICS=[{id:'background:ember',kind:'background',name:'Brasas',cost:50,preview:'linear-gradient(135deg,#4a160f,#e05b28)'},{id:'background:frost',kind:'background',name:'Hielo',cost:75,preview:'linear-gradient(135deg,#102b49,#79c9ec)'},{id:'background:void',kind:'background',name:'Vacío',cost:100,preview:'linear-gradient(135deg,#080511,#633e8c)'},{id:'skin:ruby',kind:'skin',name:'Rubí',cost:40,preview:'linear-gradient(135deg,#651c31,#e17b89)'},{id:'skin:ice',kind:'skin',name:'Hielo',cost:60,preview:'linear-gradient(135deg,#28546e,#a1e5ff)'},{id:'skin:gold',kind:'skin',name:'Oro',cost:90,preview:'linear-gradient(135deg,#76521a,#f4d36a)'},{id:'skin:black',kind:'skin',name:'Negro',cost:70,preview:'linear-gradient(135deg,#090909,#555)'},{id:'skin:silver',kind:'skin',name:'Plateado',cost:85,preview:'linear-gradient(135deg,#555b64,#f2f5fa)'},{id:'skin:crystal',kind:'skin',name:'Cristal',cost:120,preview:'linear-gradient(135deg,#b9eaffaa,#ffffff55)'}];
 async function renderShop(){if(dcSupabase&&dcAuthUserId){const {data}=await dcSupabase.from('profiles').select('devils,owned_cosmetics,equipped_background,equipped_skin').eq('id',dcAuthUserId).single();if(data){devilBalance=Number(data.devils)||0;ownedCosmetics=data.owned_cosmetics||ownedCosmetics;equippedBackground=data.equipped_background||'default';equippedSkin=data.equipped_skin||'default';}const {data:catalog,error:catalogError}=await dcSupabase.from('cosmetic_catalog').select('item_id,kind,name,price,preview').order('kind').order('price');if(!catalogError&&catalog?.length){COSMETICS.splice(0,COSMETICS.length,...catalog.map(x=>({id:x.item_id,kind:x.kind,name:x.name,cost:Number(x.price),preview:x.preview||'linear-gradient(135deg,#333,#777)'})));}}else if(playerName)loadLocalEconomy();refreshEconomyUI();const h=document.getElementById('shop-content');if(!h)return;h.innerHTML=COSMETICS.map(c=>{const own=ownedCosmetics.includes(c.id),eq=(c.kind==='background'?equippedBackground:equippedSkin)===c.id.split(':')[1];return '<div class="cosmetic-card"><div class="cosmetic-preview" style="background:'+c.preview+'"></div><b>'+c.name+'</b><p style="color:#aaa;margin:6px 0">'+(c.kind==='background'?'FONDO':'SKIN')+' · '+c.cost+' devils</p><button class="btn small" '+(!own&&devilBalance<c.cost?'disabled':'')+' onclick="shopAction(\''+c.id+'\')">'+(eq?'EQUIPADO':own?'EQUIPAR':'COMPRAR')+'</button></div>';}).join('');}
 async function shopAction(id){const c=COSMETICS.find(x=>x.id===id);if(!c)return;const own=ownedCosmetics.includes(id);try{if(!own){if(dcSupabase&&dcAuthUserId){const {data,error}=await dcSupabase.rpc('purchase_cosmetic',{p_item_id:id});if(error)throw error;if(!data.purchased){alert(data.reason==='funds'?'No tienes suficientes devils.':'Ya tienes este cosmético.');return;}devilBalance=data.balance;const {data:p}=await dcSupabase.from('profiles').select('owned_cosmetics').eq('id',dcAuthUserId).single();ownedCosmetics=p?.owned_cosmetics||ownedCosmetics;}else{if(devilBalance<c.cost){alert('No tienes suficientes devils.');return;}devilBalance-=c.cost;ownedCosmetics.push(id);saveLocalEconomy();}}const [kind,item]=id.split(':');if(dcSupabase&&dcAuthUserId){const {error}=await dcSupabase.rpc('equip_cosmetic',{p_kind:kind,p_item:item});if(error)throw error;}if(kind==='background')equippedBackground=item;else equippedSkin=item;saveLocalEconomy();refreshEconomyUI();await renderShop();}catch(e){alert('No se pudo completar la compra: '+(e.message||e));}}
-async function awardLevelDevils(){if(!playerName||!lvlStat)return;const piece=mode==='pawn'?'pawn':'knight',diff=lvlStat.diff||difficulty;try{if(dcSupabase&&dcAuthUserId){const {data,error}=await dcSupabase.rpc('claim_level_devils',{p_piece:piece,p_difficulty:diff,p_level:currentLevel});if(error)throw error;devilBalance=Number(data.balance)||devilBalance;refreshEconomyUI();if(data.awarded)dcToast('Has ganado '+data.reward+' devils por completar el nivel.');}else{loadLocalEconomy();let r={};try{r=JSON.parse(localStorage.getItem('dc-devil-rewards-'+playerName.toLowerCase())||'{}')}catch(e){}const k=piece+':'+currentLevel;if(!r[k]){const n=diff==='easy'?5:diff==='hard'?20:10;devilBalance+=n;r[k]=true;store('dc-devil-rewards-'+playerName.toLowerCase(),JSON.stringify(r));saveLocalEconomy();dcToast('Has ganado '+n+' devils por completar el nivel.');}refreshEconomyUI();}}catch(e){console.error('No se pudo entregar la recompensa de devils:',e);}}
+async function awardLevelDevils(){if(!playerName||!lvlStat)return;const piece=mode==='pawn'?'pawn':mode==='bishop'?'bishop':'knight',diff=lvlStat.diff||difficulty;try{if(dcSupabase&&dcAuthUserId&&piece!=='bishop'){const {data,error}=await dcSupabase.rpc('claim_level_devils',{p_piece:piece,p_difficulty:diff,p_level:currentLevel});if(error)throw error;devilBalance=Number(data.balance)||devilBalance;refreshEconomyUI();if(data.awarded)dcToast('Has ganado '+data.reward+' devils por completar el nivel.');}else{loadLocalEconomy();let r={};try{r=JSON.parse(localStorage.getItem('dc-devil-rewards-'+playerName.toLowerCase())||'{}')}catch(e){}const k=piece+':'+currentLevel;if(!r[k]){const n=piece==='bishop'?15:diff==='easy'?5:diff==='hard'?20:10;devilBalance+=n;r[k]=true;store('dc-devil-rewards-'+playerName.toLowerCase(),JSON.stringify(r));saveLocalEconomy();dcToast('MENSAJE DE ADMINISTRACIÓN: Has ganado '+n+' devils por completar el nivel.');}refreshEconomyUI();}}catch(e){console.error('No se pudo entregar la recompensa de devils:',e);}}
 function escChat(v){return String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));}
 let dcChatRequest=0;
 async function loadChat(){
@@ -701,7 +698,7 @@ function die() {
 
 function completeLevel() {
   recordLevel();
-  if(mode!=='bishop') awardLevelDevils();
+  awardLevelDevils();
   if(mode==='pawn') unlocked=Math.max(unlocked,Math.min(10,currentLevel+1)); else if(mode==='knight') unlockedKnight=Math.max(unlockedKnight,Math.min(10,currentLevel+1)); else {unlockedBishop=Math.max(unlockedBishop,Math.min(10,currentLevel+1));store('dc-bishop-unlocked-'+String(playerName||'guest').toLowerCase(),String(unlockedBishop));}
   syncCurrentLevel();
   if (mode === 'pawn') survivingPawnIds = survivingPawnIds.filter(id => !(pawns.find(p => p.id === id) || {}).stuck);
@@ -1082,8 +1079,10 @@ function recordLevel() {
   const m = (records[lvlStat.mode] = records[lvlStat.mode] || {});
   const l = (m[lvlStat.level] = m[lvlStat.level] || {});
   const k = playerName.toLowerCase(), old = l[k];
+  const improvedTime=!old||lvlStat.t<old.time, improvedDeaths=!old||lvlStat.deaths<old.deaths;
   l[k] = {name: playerName, time: Math.min(lvlStat.t, old ? old.time : Infinity), deaths: Math.min(lvlStat.deaths, old ? old.deaths : Infinity)};
   store('dc-records', JSON.stringify(records));
+  if(lvlStat.mode==='bishop'&&(improvedTime||improvedDeaths))dcToast('MENSAJE DE ADMINISTRACIÓN: ¡Nuevo récord personal del alfil!');
   if (dcSupabase && dcAuthUserId && lvlStat.mode!=='bishop') {
     const piece=lvlStat.mode==='pawn'?'peon':'caballo',diff=lvlStat.mode==='pawn'?(lvlStat.diff||'normal'):'-',levelNo=lvlStat.level,timeValue=Math.round(lvlStat.t*10)/10,deathsValue=lvlStat.deaths;
     dcSupabase.from('attempts').insert({user_id:dcAuthUserId,piece,diff,level:levelNo,time_seconds:timeValue,deaths:deathsValue})
@@ -1529,10 +1528,10 @@ const BISHOP_SPECS=[
  {len:1500,gaps:[],spikes:[],platforms:[]},
  {len:1700,gaps:[[420,105],[980,130]],spikes:[],platforms:[]},
  {len:1900,gaps:[[360,90],[920,115],[1450,100]],spikes:[[650,390,95],[1160,390,110],[1580,390,100]],fallers:[{x:760,w:90},{x:1280,w:110}]},
- {len:1900,gaps:[[250,180],[720,190],[1260,210]],spikes:[],platforms:[[300,330,120],[790,300,130],[1350,270,140],[1580,320,100]]},
+ {len:1900,gaps:[],spikes:[],platformOnly:true,platforms:[[0,420,250],[300,330,120],[790,300,130],[1350,270,140],[1580,320,100],[1780,380,120]]},
  {len:2100,gaps:[[300,170],[760,190],[1280,200],[1710,160]],spikes:[[520,390,70],[970,390,80],[1480,390,90],[1880,390,70]],platforms:[[390,315,100],[850,285,110],[1390,300,110],[1800,275,100]]},
  {len:2300,gaps:[[340,130],[820,180],[1350,170],[1850,160]],spikes:[[600,390,80],[1080,390,90],[1600,390,100],[2070,390,90]],fallers:[{x:500,w:70},{x:1120,w:90},{x:1740,w:100}],platforms:[[410,330,90],[900,300,110],[1450,280,120],[1940,310,100]]},
- {len:2100,gaps:[[430,140],[1050,160],[1650,150]],spikes:[],depthHazards:[[300,390,0.12],[700,390,0.88],[1200,390,0.15],[1500,390,0.85],[1850,390,0.2]],platforms:[[520,320,110],[1120,300,120],[1720,280,120]]},
+ {len:2100,gaps:[],spikes:[],depthHazards:[[300,390,0.12],[700,390,0.88],[1200,390,0.15],[1500,390,0.85],[1850,390,0.2]],platformOnly:true,platforms:[[0,420,2100]]},
  {len:2500,gaps:[[350,150],[900,180],[1500,180],[2050,160]],spikes:[[650,390,100],[1200,390,110],[1800,390,110],[2300,390,100]],fallers:[{x:760,w:90},{x:1350,w:110},{x:1950,w:110}],platforms:[[420,320,100],[1000,290,110],[1600,300,120],[2150,280,110]],depthHazards:[[520,390,.15],[1100,390,.85],[1700,390,.15],[2200,390,.85]],flipAt:1280},
  {len:2800,gaps:[[300,150],[760,180],[1250,170],[1770,190],[2290,180]],spikes:[[560,390,90],[1030,390,100],[1530,390,110],[2050,390,100],[2570,390,100]],fallers:[{x:650,w:90},{x:1150,w:100},{x:1660,w:110},{x:2180,w:110}],platforms:[[380,320,100],[850,290,110],[1350,300,120],[1880,280,120],[2390,300,110]],depthHazards:[[450,390,.12],[950,390,.88],[1450,390,.12],[1950,390,.88],[2450,390,.12]],flipAt:1450},
  {len:3300,gaps:[[350,160],[850,190],[1380,180],[1920,200],[2480,190],[2940,160]],spikes:[[620,390,100],[1120,390,110],[1660,390,110],[2200,390,120],[2750,390,110],[3120,390,90]],fallers:[{x:720,w:100},{x:1230,w:110},{x:1780,w:110},{x:2320,w:120},{x:2860,w:110}],platforms:[[440,320,100],[940,285,120],[1480,300,120],[2020,275,130],[2580,295,120],[3010,320,100]],depthHazards:[[500,390,.12],[1000,390,.88],[1540,390,.12],[2080,390,.88],[2640,390,.12],[3070,390,.88]],flipAt:1700}
@@ -1544,7 +1543,7 @@ function generateBishopLevel(n){
  if(x<d.len)platforms.push({x,y:ground,w:d.len-x,h:120});
  for(const [px,py,pw] of d.platforms||[])platforms.push({x:px,y:py,w:pw,h:16,floating:true});
  for(const [sx,sy,sw] of d.spikes||[])spikes.push({x:sx,y:sy,w:sw,h:24,depth:null});
- for(const f of d.fallers||[])fallers.push({x:f.x,y:45,w:f.w,h:24,vy:0,trigger:f.x-170,active:false,depth:null});
+ for(const f of d.fallers||[])fallers.push({x:f.x,y:0,w:f.w,h:24,vy:0,trigger:f.x-170,active:false,done:false,depth:null});
  for(const [hx,hy,depth] of d.depthHazards||[])depthHazards.push({x:hx,y:hy,w:70,h:24,depth});
  let gravityFlipAt=d.flipAt||null;
  if(gravityFlipAt)platforms.push({x:gravityFlipAt,y:70,w:d.len-gravityFlipAt,h:38,ceiling:true});
@@ -1579,7 +1578,7 @@ function updateBishop(dt){
   else if(b.vy>0){b.y=p.y-b.h;b.vy=0;}else if(b.vy<0){b.y=p.y+p.h;b.vy=0;}
  }
  if(L.gravityFlipAt&&!b.flipped&&b.x>=L.gravityFlipAt){b.flipped=true;b.gravity=-1;b.y=108;b.vy=0;b.onGround=true;dcToast('¡Cambio de orientación! El suelo ahora está arriba.');}
- for(const f of L.fallers){if(!f.active&&b.x>f.trigger)f.active=true;if(f.active){f.vy=Math.min(10,f.vy+.38*step);f.y+=f.vy*step;if(f.y>470){f.y=45;f.vy=0;f.active=false;}}}
+ for(const f of L.fallers){if(!f.active&&!f.done&&b.x>f.trigger)f.active=true;if(f.active){f.vy=Math.min(12,f.vy+.5*step);f.y+=f.vy*step;if(f.y>470){f.active=false;f.done=true;}}}
  const hit=(a,z)=>rectOverlap({x:a.x+3,y:a.y+3,w:a.w-6,h:a.h-5},{x:z.x+3,y:z.y+3,w:z.w-6,h:z.h-5});
  for(const z of L.spikes)if(hit(b,z)){killBishop();return;}
  for(const z of L.fallers)if(z.active&&hit(b,z)){killBishop();return;}
@@ -1600,10 +1599,10 @@ function drawBishopWorld(){
  ctx.fillStyle='#11151d';ctx.fillRect(camera.x-30,0,L.length+80,H);
  for(const p of L.platforms){ctx.fillStyle=p.ceiling?'#525a72':p.floating?'#4c5267':'#343b50';ctx.fillRect(p.x,p.y,p.w,p.h);ctx.strokeStyle='#9299aa';ctx.lineWidth=2;ctx.strokeRect(p.x,p.y,p.w,p.h);}
  for(const z of L.spikes){ctx.fillStyle='#d82d43';for(let x=z.x;x<z.x+z.w;x+=14){ctx.beginPath();ctx.moveTo(x,z.y+z.h);ctx.lineTo(x+7,z.y);ctx.lineTo(x+14,z.y+z.h);ctx.fill();}}
- for(const z of L.fallers){if(!z.active)continue;ctx.fillStyle='#e23';for(let x=z.x;x<z.x+z.w;x+=14){ctx.beginPath();ctx.moveTo(x,z.y);ctx.lineTo(x+7,z.y+z.h);ctx.lineTo(x+14,z.y);ctx.fill();}}
- for(const z of L.depthHazards){ctx.fillStyle=z.depth<.5?'#e4bf36':'#e33a43';ctx.fillRect(z.x,z.y,z.w,z.h);ctx.fillStyle='#171717';ctx.font='11px sans-serif';ctx.fillText(z.depth<.5?'LEJOS':'CERCA',z.x+8,z.y+16);}
+ for(const z of L.fallers){if(z.done)continue;ctx.fillStyle='#626b7d';ctx.fillRect(z.x-5,0,z.w+10,7);ctx.fillStyle='#e23';const top=z.active?z.y:0;for(let x=z.x;x<z.x+z.w;x+=14){ctx.beginPath();ctx.moveTo(x,top);ctx.lineTo(x+7,top+z.h);ctx.lineTo(x+14,top);ctx.fill();}}
+ for(const z of L.depthHazards){ctx.fillStyle=z.depth<.5?'#e4bf36':'#e33a43';ctx.fillRect(z.x,z.y,z.w,z.h);}
  ctx.fillStyle='#fff';ctx.fillRect(L.goal.x,L.goal.y,5,L.goal.h);ctx.fillStyle='#e8e8e8';ctx.beginPath();ctx.moveTo(L.goal.x+5,L.goal.y);ctx.lineTo(L.goal.x+28,L.goal.y+10);ctx.lineTo(L.goal.x+5,L.goal.y+20);ctx.fill();
- if(state!=='death'){ctx.save();ctx.globalAlpha=now<b.dashUntil?.78:1;drawBishop(ctx,b.x,b.y,b.w,b.h);ctx.restore();}
+ if(state!=='death'){ctx.save();ctx.globalAlpha=now<b.dashUntil?.78:1;const sw=b.w*scale,sh=b.h*scale;drawBishop(ctx,b.x+(b.w-sw)/2,b.y+b.h-sh,sw,sh);ctx.restore();}
  ctx.restore();
 }
 
