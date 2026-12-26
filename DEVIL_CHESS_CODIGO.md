@@ -133,6 +133,8 @@ button.btn.current{background:#ff2244;border-color:#ff2244}
   <div id="ranking" class="screen">
     <h2>TUS PARTIDAS</h2>
     <p id="player"></p>
+    <div class="bind-tabs"><button class="btn small current" id="rk-tab-normal" onclick="rankingTab('normal')">NORMAL</button><button class="btn small" id="rk-tab-speedrun" onclick="rankingTab('speedrun')">SPEEDRUN</button></div>
+    <div id="normal-ranking-content">
     <div>
       <button class="btn small" id="rk-pawn" onclick="rkPiece('pawn')">♟ PEÓN</button>
       <button class="btn small" id="rk-knight" onclick="rkPiece('knight')">♞ CABALLO</button><button class="btn small" id="rk-bishop" onclick="rkPiece('bishop')">♝ ALFIL</button>
@@ -148,7 +150,28 @@ button.btn.current{background:#ff2244;border-color:#ff2244}
       <div class="ranks"><div><h3>TIEMPO</h3><ol id="rank-time"></ol></div><div><h3>MUERTES</h3><ol id="rank-deaths"></ol></div></div>
     </div>
     <p style="color:#888;font-size:.8rem;text-align:center">Tus 10 mejores intentos por nivel. Pulsa uno para ver su fecha y hora.<br>El tiempo cuenta desde que entras al nivel y no se reinicia al morir. Se guarda solo en este dispositivo.</p>
+    </div>
+    <div id="speedrun-ranking-content" style="display:none;width:min(760px,94vw)">
+      <p style="color:#aaa;text-align:center;margin:.5rem">Clasificación local de Speedrun. Se guarda en este dispositivo.</p>
+      <div class="bind-tabs">
+        <button class="btn small current" id="sr-rank-all" onclick="speedrunRankRoute('all')">TODO</button>
+        <button class="btn small" id="sr-rank-pawn" onclick="speedrunRankRoute('pawn')">♟ PEÓN</button>
+        <button class="btn small" id="sr-rank-knight" onclick="speedrunRankRoute('knight')">♞ CABALLO</button>
+        <button class="btn small" id="sr-rank-bishop" onclick="speedrunRankRoute('bishop')">♝ ALFIL</button>
+      </div>
+      <h3 id="sr-rank-title" style="text-align:center">TODO EL JUEGO</h3>
+      <div class="ranks"><div><h3>MEJORES TIEMPOS</h3><ol id="sr-rank-time"></ol></div><div><h3>MENOS MUERTES</h3><ol id="sr-rank-deaths"></ol></div></div>
+    </div>
     <button class="btn" onclick="showScreen('menu')">CONTINUAR</button>
+  </div>
+  <div id="speedrun" class="screen">
+    <h2>SPEEDRUN</h2>
+    <p style="color:#aaa;text-align:center;margin:.6rem 0 1rem">Completa los 10 niveles de una ficha o todo el juego. El cronómetro y las muertes no se reinician entre niveles.</p>
+    <button class="btn" onclick="startSpeedrun('all')">TODO EL JUEGO · 30 NIVELES</button>
+    <button class="btn" onclick="startSpeedrun('pawn')">♟ PEÓN · 10 NIVELES</button>
+    <button class="btn" onclick="startSpeedrun('knight')">♞ CABALLO · 10 NIVELES</button>
+    <button class="btn" onclick="startSpeedrun('bishop')">♝ ALFIL · 10 NIVELES</button>
+    <button class="btn small" onclick="showScreen('menu')">VOLVER</button>
   </div>
   <div id="levels" class="screen">
     <h2>NIVELES</h2>
@@ -171,6 +194,7 @@ button.btn.current{background:#ff2244;border-color:#ff2244}
     <p id="menu-player" style="color:#888;margin-bottom:1rem"></p>
     <button class="btn" onclick="playPawn(1, true)">JUGAR</button>
     <button class="btn" onclick="showScreen('ranking')">TUS PARTIDAS</button>
+    <button class="btn" onclick="showScreen('speedrun')">SPEEDRUN</button>
     <button class="btn" onclick="showScreen('world-ranking')">RANKING MUNDIAL</button>
     <button class="btn" onclick="showScreen('levels')">NIVELES</button>
     <button class="btn" onclick="showScreen('shop')">TIENDA</button>
@@ -413,7 +437,7 @@ function pickDiff(d) {
   const p = pendingPawn || {lvl: 1, intro: true}; pendingPawn = null;
   startGame(p.lvl, p.intro);
 }
-function addDeath() { deaths += 1; if (lvlStat) lvlStat.deaths += 1; }
+function addDeath() { deaths += 1; if (lvlStat) lvlStat.deaths += 1; if(speedrun)speedrun.totalDeaths += 1; }
 let paused = false;
 let particles = [];
 let screenShake = 0;
@@ -451,9 +475,11 @@ function showScreen(id) {
   updateDevilWalletVisibility();
   if (document.activeElement) document.activeElement.blur();
   if (id === 'progress') loadCloudProgress();
+  if (id === 'ranking') buildRanking();
 }
 
 function startGame(lvl, showIntro = false, m = 'pawn') {
+  if(!speedrun && !allowedLevel(m,lvl)){alert('Todavía no has desbloqueado ese nivel.');showScreen('menu');return;}
   if(m==='bishop'){try{unlockedBishop=Math.max(1,Math.min(10,Number(localStorage.getItem('dc-bishop-unlocked-'+String(playerName||'guest').toLowerCase()))||1));}catch(e){unlockedBishop=1;}}
   if(!allowedLevel(m,lvl)){alert('Todavía no has desbloqueado ese nivel.');showScreen('menu');return;}
   mode = m; introFade = false;
@@ -480,7 +506,7 @@ function beginIntroLevel() {
   beginLevelNow();
 }
 function beginLevelNow() {
-  if(!allowedLevel(mode,currentLevel)){alert('Todavía no has desbloqueado ese nivel.');showScreen('menu');return;}
+  if(!speedrun && !allowedLevel(mode,currentLevel)){alert('Todavía no has desbloqueado ese nivel.');showScreen('menu');return;}
   levelSnapshot = {ids:[...survivingPawnIds], revived:firstDeathRevived, deaths};
   loadLevel(currentLevel);
   document.querySelectorAll('.screen').forEach(s => s.classList.remove('active'));
@@ -493,7 +519,7 @@ function beginLevelNow() {
   extraLives = mode === 'pawn' ? DIFF[difficulty].lives : 0;
   lvlStat = {mode, level: currentLevel, t: 0, deaths: 0, diff: difficulty};
   syncCurrentLevel();
-  if(mode==='bishop' && currentLevel===7){showScreen('bishop-tutorial');}
+  if(mode==='bishop' && currentLevel===7 && !speedrun){showScreen('bishop-tutorial');}
 }
 
 function loadLevel(n) {
@@ -699,6 +725,7 @@ function update(dt) {
   if (state === 'cut') { stepParticles(dt); return; }
   if (state !== 'play' || paused) return;
   if (lvlStat) lvlStat.t += dt;
+  if (speedrun) speedrun.elapsed += dt;
   if (run) run.frames++; // 60 pasos = 1 s de juego
   if (mode === 'knight') updateKnight(); else if(mode==='bishop') updateBishop(dt); else updatePawns(dt);
   particles.forEach(pt => { pt.x += pt.vx; pt.y += pt.vy; pt.life -= dt; });
@@ -715,11 +742,12 @@ function die() {
 }
 
 function completeLevel() {
-  recordLevel();
+  if(!speedrun)recordLevel();
   awardLevelDevils();
   if(mode==='pawn') unlocked=Math.max(unlocked,Math.min(10,currentLevel+1)); else if(mode==='knight') unlockedKnight=Math.max(unlockedKnight,Math.min(10,currentLevel+1)); else {unlockedBishop=Math.max(unlockedBishop,Math.min(10,currentLevel+1));store('dc-bishop-unlocked-'+String(playerName||'guest').toLowerCase(),String(unlockedBishop));}
   syncCurrentLevel();
   if (mode === 'pawn') survivingPawnIds = survivingPawnIds.filter(id => !(pawns.find(p => p.id === id) || {}).stuck);
+  if(speedrun){advanceSpeedrun();return;}
   if (mode === 'pawn' && currentLevel === 10) { run = null; startCutscene(); return; }
   playTone(520, 0.1); setTimeout(() => playTone(660, 0.12), 90);
   document.getElementById('win-stats').textContent = `Tiempo: ${lvlStat ? lvlStat.t.toFixed(1) : '0.0'}s · Muertes: ${lvlStat ? lvlStat.deaths : 0}`;
@@ -1164,6 +1192,60 @@ function renderLevels(){
     return b;
   }));
 }
+let speedrun=null;
+let speedrunRuns=[];
+try{speedrunRuns=JSON.parse(localStorage.getItem('dc-speedrun-runs')||'[]');}catch(e){}
+let speedrunRank='all';
+function startSpeedrun(choice){
+  const route=choice==='all'?['pawn','knight','bishop']:[choice];
+  speedrun={choice,route,index:0,elapsed:0,totalDeaths:0};
+  difficulty='normal';store('dc-diff','normal');
+  startGame(1,false,route[0]);
+}
+function advanceSpeedrun(){
+  if(currentLevel<10){startGame(currentLevel+1,false,mode);return;}
+  speedrun.index++;
+  if(speedrun.index<speedrun.route.length){startGame(1,false,speedrun.route[speedrun.index]);return;}
+  finishSpeedrun();
+}
+function finishSpeedrun(){
+  const result={name:playerName||'Invitado',route:speedrun.choice,time:speedrun.elapsed,deaths:speedrun.totalDeaths,ts:Date.now()};
+  speedrunRuns.push(result);if(speedrunRuns.length>2000)speedrunRuns=speedrunRuns.slice(-2000);
+  store('dc-speedrun-runs',JSON.stringify(speedrunRuns));
+  document.getElementById('win-title').textContent='SPEEDRUN COMPLETADO';
+  document.getElementById('win-stats').textContent=`Tiempo total: ${result.time.toFixed(1)} s · Muertes totales: ${result.deaths}`;
+  document.getElementById('next-btn').style.display='none';
+  speedrun=null;playTone(520,.1);setTimeout(()=>playTone(660,.12),90);
+  showScreen('win');state='win';
+  dcToast('¡Speedrun completado! Tu resultado está en el ranking Speedrun.');
+}
+function rankingTab(tab){
+  const normal=tab==='normal';
+  document.getElementById('normal-ranking-content').style.display=normal?'block':'none';
+  document.getElementById('speedrun-ranking-content').style.display=normal?'none':'block';
+  document.getElementById('rk-tab-normal').classList.toggle('current',normal);
+  document.getElementById('rk-tab-speedrun').classList.toggle('current',!normal);
+  if(!normal)renderSpeedrunRanking();
+}
+function speedrunRankRoute(route){speedrunRank=route;renderSpeedrunRanking();}
+function renderSpeedrunRanking(){
+  for(const r of ['all','pawn','knight','bishop'])document.getElementById('sr-rank-'+r).classList.toggle('current',speedrunRank===r);
+  const title={all:'TODO EL JUEGO',pawn:'♟ PEÓN',knight:'♞ CABALLO',bishop:'♝ ALFIL'};
+  document.getElementById('sr-rank-title').textContent=title[speedrunRank];
+  const data=speedrunRuns.filter(r=>r.route===speedrunRank);
+  for(const [key,unit] of [['time',' s'],['deaths',' muertes']]){
+    const list=[...data].sort((a,b)=>a[key]-b[key]||(key==='time'?a.deaths-b.deaths:a.time-b.time)).slice(0,10);
+    document.getElementById('sr-rank-'+key).replaceChildren(...(list.length?list:[null]).map((r,i)=>{
+      const li=document.createElement('li');
+      if(!r){li.textContent='Sin partidas todavía';return li;}
+      const base=`${r.name} · ${key==='time'?r.time.toFixed(1):r.deaths}${unit}`;
+      li.textContent=base;li.style.cursor='pointer';
+      const when=new Date(r.ts).toLocaleString('es-ES',{dateStyle:'short',timeStyle:'short'});
+      let open=false;li.onclick=()=>{open=!open;li.textContent=open?`${base} · ${when}`:base;};
+      return li;
+    }));
+  }
+}
 let rk = {piece: null, diff: null, level: null};
 function buildRanking() { rk = {piece: null, diff: null, level: null}; renderRanking(); }
 function rkPiece(p) { rk = {piece: p, diff: null, level: null}; renderRanking(); }
@@ -1546,7 +1628,7 @@ const BISHOP_SPECS=[
  {len:1500,gaps:[],spikes:[],platforms:[]},
  {len:1700,gaps:[[420,105],[980,130]],spikes:[],platforms:[]},
  {len:1900,gaps:[[360,90],[920,115],[1450,100]],spikes:[[650,390,95],[1160,390,110],[1580,390,100]],fallers:[{x:760,w:90},{x:1280,w:110}]},
- {len:1900,gaps:[],spikes:[],platformOnly:true,platforms:[[0,420,250],[300,350,140],[500,300,140],[700,350,140],[900,300,140],[1100,350,140],[1300,300,140],[1500,350,140],[1700,380,200]]},
+ {len:1900,gaps:[],spikes:[],platformOnly:true,platforms:[[0,420,360],[390,370,220],[650,330,220],[910,370,220],[1170,330,220],[1430,370,220],[1690,380,210]]},
  {len:2100,gaps:[[300,170],[760,190],[1280,200],[1710,160]],spikes:[[520,390,70],[970,390,80],[1480,390,90],[1880,390,70]],platforms:[[390,315,100],[850,285,110],[1390,300,110],[1800,275,100]]},
  {len:2300,gaps:[[340,130],[820,180],[1350,170],[1850,160]],spikes:[[600,390,80],[1080,390,90],[1600,390,100],[2070,390,90]],fallers:[{x:500,w:70},{x:1120,w:90},{x:1740,w:100}],platforms:[[410,330,90],[900,300,110],[1450,280,120],[1940,310,100]]},
  {len:2100,gaps:[],spikes:[],depthHazards:[[300,390,0.12],[700,390,0.88],[1200,390,0.15],[1500,390,0.85],[1850,390,0.2]],platformOnly:true,platforms:[[0,420,2100]]},
@@ -1617,7 +1699,7 @@ function drawBishopWorld(){
  ctx.fillStyle='#11151d';ctx.fillRect(camera.x-30,0,L.length+80,H);
  for(const p of L.platforms){ctx.fillStyle=p.ceiling?'#525a72':p.floating?'#4c5267':'#343b50';ctx.fillRect(p.x,p.y,p.w,p.h);ctx.strokeStyle='#9299aa';ctx.lineWidth=2;ctx.strokeRect(p.x,p.y,p.w,p.h);}
  for(const z of L.spikes){ctx.fillStyle='#d82d43';for(let x=z.x;x<z.x+z.w;x+=14){ctx.beginPath();ctx.moveTo(x,z.y+z.h);ctx.lineTo(x+7,z.y);ctx.lineTo(x+14,z.y+z.h);ctx.fill();}}
- for(const z of L.fallers){if(z.done)continue;ctx.fillStyle='#626b7d';ctx.fillRect(z.x-5,0,z.w+10,7);ctx.fillStyle='#e23';const top=z.active?z.y:0;for(let x=z.x;x<z.x+z.w;x+=14){ctx.beginPath();ctx.moveTo(x,top);ctx.lineTo(x+7,top+z.h);ctx.lineTo(x+14,top);ctx.fill();}}
+ for(const z of L.fallers){if(!z.active||z.done)continue;ctx.fillStyle='#626b7d';ctx.fillRect(z.x-5,0,z.w+10,7);ctx.fillStyle='#e23';const top=z.y;for(let x=z.x;x<z.x+z.w;x+=14){ctx.beginPath();ctx.moveTo(x,top);ctx.lineTo(x+7,top+z.h);ctx.lineTo(x+14,top);ctx.fill();}}
  for(const z of L.depthHazards){ctx.fillStyle=z.depth<.5?'#e4bf36':'#e33a43';ctx.fillRect(z.x,z.y,z.w,z.h);}
  ctx.fillStyle='#fff';ctx.fillRect(L.goal.x,L.goal.y,5,L.goal.h);ctx.fillStyle='#e8e8e8';ctx.beginPath();ctx.moveTo(L.goal.x+5,L.goal.y);ctx.lineTo(L.goal.x+28,L.goal.y+10);ctx.lineTo(L.goal.x+5,L.goal.y+20);ctx.fill();
  if(state!=='death'){ctx.save();ctx.globalAlpha=now<b.dashUntil?.78:1;const sw=b.w*scale,sh=b.h*scale;drawBishop(ctx,b.x+(b.w-sw)/2,b.y+b.h-sh,sw,sh);ctx.restore();}
@@ -1627,7 +1709,9 @@ function drawBishopWorld(){
 function drawTimer() {
   if (!lvlStat || !['play', 'pause', 'death'].includes(state)) return;
   ctx.save(); ctx.fillStyle = '#fff'; ctx.font = '16px "Segoe UI", sans-serif'; ctx.textAlign = 'center';
-  ctx.fillText(`⏱ ${lvlStat.t.toFixed(1)} s · ☠ ${lvlStat.deaths}`, W / 2, 26); ctx.restore();
+  if(speedrun)ctx.fillText(`SPEEDRUN · ⏱ ${speedrun.elapsed.toFixed(1)} s · ☠ ${speedrun.totalDeaths} · ${speedrun.index*10+currentLevel}/${speedrun.route.length*10}`,W/2,26);
+  else ctx.fillText(`⏱ ${lvlStat.t.toFixed(1)} s · ☠ ${lvlStat.deaths}`, W / 2, 26);
+  ctx.restore();
 }
 let last = performance.now();
 function loop(now) {
