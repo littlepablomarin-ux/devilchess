@@ -117,7 +117,7 @@ button.btn.current{background:#ff2244;border-color:#ff2244}
     <p id="player"></p>
     <div>
       <button class="btn small" id="rk-pawn" onclick="rkPiece('pawn')">♟ PEÓN</button>
-      <button class="btn small" id="rk-knight" onclick="rkPiece('knight')">♞ CABALLO</button>
+      <button class="btn small" id="rk-knight" onclick="rkPiece('knight')">♞ CABALLO</button><button class="btn small" id="rk-bishop" onclick="rkPiece('bishop')">♝ ALFIL</button>
        <button class="btn small" id="rk-bishop" onclick="rkPiece('bishop')">♝ ALFIL</button>
     </div>
     <div id="rk-diffs" style="display:none;margin-top:.5rem">
@@ -138,7 +138,7 @@ button.btn.current{background:#ff2244;border-color:#ff2244}
     <p id="levels-access-note" style="color:#aaa;text-align:center;margin:.5rem 0 1rem"></p>
     <div>
       <button class="btn small current" id="levels-pawn" onclick="levelsPiece('pawn')">♟ PEÓN</button>
-      <button class="btn small" id="levels-knight" onclick="levelsPiece('knight')">♞ CABALLO</button>
+      <button class="btn small" id="levels-knight" onclick="levelsPiece('knight')">♞ CABALLO</button><button class="btn small" id="levels-bishop" onclick="levelsPiece('bishop')">♝ ALFIL</button>
        <button class="btn small" id="levels-bishop" onclick="levelsPiece('bishop')">♝ ALFIL</button>
     </div>
     <div id="levels-diffs" style="margin:.5rem 0">
@@ -238,7 +238,8 @@ button.btn.current{background:#ff2244;border-color:#ff2244}
     <button class="btn small" onclick="pauseGame()">PAUSA</button>
   </div>
   <div id="bishop-tutorial" class="screen"><h2>PERSPECTIVA</h2><p style="max-width:520px;text-align:center;line-height:1.7;color:#ddd">ROJO = cerca. AMARILLO = lejos.<br><b>W</b> te aleja y te hace más pequeño.<br><b>S</b> te acerca y te hace más grande.<br>Adapta tu profundidad para cruzar los obstáculos.</p><button class="btn" onclick="continueBishopTutorial()">ENTENDIDO</button></div>
-   <div id="pause" class="screen">
+   <div id="bishop-tutorial" class="screen"><h2>PERSPECTIVA</h2><p style="max-width:520px;text-align:center;line-height:1.7;color:#ddd">ROJO = cerca. AMARILLO = lejos.<br><b>W</b> te aleja y te hace más pequeño.<br><b>S</b> te acerca y te hace más grande.<br>Adapta tu profundidad para cruzar los obstáculos.</p><button class="btn" onclick="continueBishopTutorial()">ENTENDIDO</button></div>
+  <div id="pause" class="screen">
     <h2>PAUSA</h2>
     <button class="btn" onclick="resumeGame()">CONTINUAR</button>
     <button class="btn" onclick="restartLevel()">REINTENTAR</button>
@@ -1230,6 +1231,7 @@ showScreen = function(id) {
 let knight = null, cutStart = 0, cutVictims = [], cutWall = null, cutLandedFlag = false, introFade = false;
 const KW = 22, KH = 28, CORR_H = 240;
 const PAWN_RULES = document.getElementById('intro-rules').innerHTML;
+const BISHOP_RULES = '<p><b>← →</b> Corre y cambia de dirección. Cuanto más corres, más velocidad acumulas.</p><p><b>ESPACIO</b> Salta y mantente en el aire durante un tiempo limitado.</p><p><b>Q</b> Dash rápido, con 1,5 s de recarga. En el aire, cambia de dirección para hacer un segundo dash.</p><p><b>W / S</b> W te aleja (más pequeño) y S te acerca (más grande).</p><p>Rojo = cerca. Amarillo = lejos.</p>';
 const KNIGHT_RULES = `
   <p><b>← →</b> Mover.</p>
   <p><b>ESPACIO</b> Saltar. Avanzas un poco hacia donde miras.</p>
@@ -1237,11 +1239,11 @@ const KNIGHT_RULES = `
   <p><b>SALTO DE PARED</b> Si mantienes la flecha correcta en cada pared (izquierda o derecha; A / D) y estás en esa pared, al darle a Espacio subirás por esa pared.</p>
   <p><b>SIERRAS, PINCHOS Y HOYOS</b> Los hoyos de la pared tienen pinchos: si entras, mueres. Llega a la bandera.</p>`;
 function setIntroText() {
-  const k = mode === 'knight';
-  document.getElementById('intro-title').textContent = k ? 'EL CABALLO' : 'ANTES DE EMPEZAR';
-  document.getElementById('intro-lead').textContent = k ? 'Los peones han caído. Ahora queda una sola pieza: la que salta.' : 'Una pieza. Dieciséis peones. Cada sacrificio cuenta.';
-  document.getElementById('intro-rules').innerHTML = k ? KNIGHT_RULES : PAWN_RULES;
-  document.getElementById('intro-hint').textContent = k ? 'Observa cómo cae el caballo...' : 'Observa cómo llega tu primer peón...';
+  const k = mode === 'knight', b = mode === 'bishop';
+  document.getElementById('intro-title').textContent = b ? 'EL ALFIL' : k ? 'EL CABALLO' : 'ANTES DE EMPEZAR';
+  document.getElementById('intro-lead').textContent = b ? 'Velocidad, impulso y perspectiva.' : k ? 'Los peones han caído. Ahora queda una sola pieza: la que salta.' : 'Una pieza. Dieciséis peones. Cada sacrificio cuenta.';
+  document.getElementById('intro-rules').innerHTML = b ? BISHOP_RULES : k ? KNIGHT_RULES : PAWN_RULES;
+  document.getElementById('intro-hint').textContent = b ? '¡Prepárate para dominar el impulso!' : k ? 'Observa cómo cae el caballo...' : 'Observa cómo llega tu primer peón...';
   const b = document.getElementById('intro-start'); b.disabled = true; b.textContent = 'ESPERA...';
 }
 function stepParticles(dt) {
