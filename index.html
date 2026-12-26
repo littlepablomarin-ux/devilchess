@@ -463,7 +463,7 @@ function showScreen(id) {
 function startGame(lvl, showIntro = false, m = 'pawn') {
   if(!speedrun && !allowedLevel(m,lvl)){alert('Todavía no has desbloqueado ese nivel.');showScreen('menu');return;}
   if(m==='bishop'){try{unlockedBishop=Math.max(1,Math.min(10,Number(localStorage.getItem('dc-bishop-unlocked-'+String(playerName||'guest').toLowerCase()))||1));}catch(e){unlockedBishop=1;}}
-  if(!allowedLevel(m,lvl)){alert('Todavía no has desbloqueado ese nivel.');showScreen('menu');return;}
+  if(!speedrun && !allowedLevel(m,lvl)){alert('Todavía no has desbloqueado ese nivel.');showScreen('menu');return;}
   mode = m; introFade = false;
   if(m==='bishop'){try{unlockedBishop=Math.max(1,Math.min(10,Number(localStorage.getItem('dc-bishop-unlocked-'+String(playerName||'guest').toLowerCase()))||1));}catch(e){unlockedBishop=1;}}
   run = (m === 'pawn' && lvl === 1) ? {deaths:0, frames:0} : null;
