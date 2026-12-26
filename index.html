@@ -178,7 +178,7 @@ button.btn.current{background:#ff2244;border-color:#ff2244}
     <div id="levels-grid" class="grid"></div>
     <button class="btn" onclick="showScreen('menu')">VOLVER</button>
   </div>
-  <div id="world-ranking" class="screen"><h2>RANKING MUNDIAL</h2><p id="world-rank-player" style="color:#aaa"></p><div><button class="btn small" id="wr-pawn" onclick="wrPiece('pawn')">♟ PEÓN</button><button class="btn small" id="wr-knight" onclick="wrPiece('knight')">♞ CABALLO</button></div><div id="wr-diffs" style="display:none;margin-top:.5rem"><button class="btn small" id="wr-easy" onclick="wrDiff('easy')">FÁCIL</button><button class="btn small" id="wr-normal" onclick="wrDiff('normal')">NORMAL</button><button class="btn small" id="wr-hard" onclick="wrDiff('hard')">DIFÍCIL</button></div><div id="wr-levels" class="grid" style="display:none"></div><div id="wr-box" style="display:none"><h3 id="wr-title" style="text-align:center;letter-spacing:.1em"></h3><div class="ranks"><div><h3>MEJORES TIEMPOS</h3><ol id="wr-time"></ol></div><div><h3>MENOS MUERTES</h3><ol id="wr-deaths"></ol></div></div></div><p style="color:#888;font-size:.8rem;text-align:center">Los diez mejores registros mundiales de cada nivel. Solo aparecen partidas de cuentas online.</p><button class="btn" onclick="showScreen('menu')">VOLVER</button></div>
+  <div id="world-ranking" class="screen"><h2>RANKING MUNDIAL</h2><p id="world-rank-player" style="color:#aaa"></p><div><button class="btn small" id="wr-pawn" onclick="wrPiece('pawn')">♟ PEÓN</button><button class="btn small" id="wr-knight" onclick="wrPiece('knight')">♞ CABALLO</button><button class="btn small" id="wr-bishop" onclick="wrPiece('bishop')">♝ ALFIL</button></div><div id="wr-diffs" style="display:none;margin-top:.5rem"><button class="btn small" id="wr-easy" onclick="wrDiff('easy')">FÁCIL</button><button class="btn small" id="wr-normal" onclick="wrDiff('normal')">NORMAL</button><button class="btn small" id="wr-hard" onclick="wrDiff('hard')">DIFÍCIL</button></div><div id="wr-levels" class="grid" style="display:none"></div><div id="wr-box" style="display:none"><h3 id="wr-title" style="text-align:center;letter-spacing:.1em"></h3><div class="ranks"><div><h3>MEJORES TIEMPOS</h3><ol id="wr-time"></ol></div><div><h3>MENOS MUERTES</h3><ol id="wr-deaths"></ol></div></div></div><p style="color:#888;font-size:.8rem;text-align:center">Los diez mejores registros mundiales de cada nivel. Solo aparecen partidas de cuentas online.</p><button class="btn" onclick="showScreen('menu')">VOLVER</button></div>
 <div id="menu" class="screen">
     <h1><span class="admin-secret" role="button" tabindex="0" aria-label="Acceso de administrador" onclick="openAdminLogin()">D</span>EVIL CHESS</h1>
     <p id="menu-player" style="color:#888;margin-bottom:1rem"></p>
@@ -363,19 +363,19 @@ function wrDiff(diff){wrk={piece:'pawn',diff,level:null};renderWorldRanking();}
 async function renderWorldRanking(){
  const request=++wrRequest;
  const player=document.getElementById('world-rank-player');if(!player)return;player.textContent='Jugador: '+(playerName||'Invitado');
- ['pawn','knight'].forEach(p=>document.getElementById('wr-'+p).classList.toggle('current',wrk.piece===p));
+ ['pawn','knight','bishop'].forEach(p=>document.getElementById('wr-'+p).classList.toggle('current',wrk.piece===p));
  document.getElementById('wr-diffs').style.display=wrk.piece==='pawn'?'block':'none';
  ['easy','normal','hard'].forEach(d=>document.getElementById('wr-'+d).classList.toggle('current',wrk.diff===d));
- const lv=document.getElementById('wr-levels'),showLv=wrk.piece==='knight'||(wrk.piece==='pawn'&&wrk.diff);
+ const lv=document.getElementById('wr-levels'),showLv=wrk.piece==='knight'||wrk.piece==='bishop'||(wrk.piece==='pawn'&&wrk.diff);
  lv.style.display=showLv?'flex':'none';lv.replaceChildren(...Array.from({length:10},(_,i)=>{const b=document.createElement('button');b.className='level-btn'+(wrk.level===i+1?' current':'');b.textContent=i+1;b.onclick=()=>{wrk.level=i+1;renderWorldRanking();};return b;}));
  const box=document.getElementById('wr-box'),open=!!(showLv&&wrk.level);box.style.display=open?'block':'none';if(!open)return;
- document.getElementById('wr-title').textContent=(wrk.piece==='pawn'?'♟ PEÓN · '+DIFF[wrk.diff].name:'♞ CABALLO')+' · NIVEL '+wrk.level;
+ document.getElementById('wr-title').textContent=(wrk.piece==='pawn'?'♟ PEÓN · '+DIFF[wrk.diff].name:wrk.piece==='bishop'?'♝ ALFIL':'♞ CABALLO')+' · NIVEL '+wrk.level;
  const req=request,timeList=document.getElementById('wr-time'),deathList=document.getElementById('wr-deaths');
  const fill=(el,rows,kind)=>{el.replaceChildren();if(!rows||!rows.length){const li=document.createElement('li');li.textContent='Sin marcas todavía';el.append(li);return;}rows.forEach((r,i)=>{const li=document.createElement('li'),dateValue=kind==='time'?r.time_at:r.deaths_at,score=kind==='time'?Number(r.best_time).toFixed(1)+' s':r.least_deaths+' muertes';li.textContent='#'+(i+1)+' · '+r.username+' — '+score+' — '+new Date(dateValue).toLocaleString('es-ES',{dateStyle:'short',timeStyle:'short'});el.append(li);});};
  if(!dcSupabase){fill(timeList,[],'time');fill(deathList,[],'deaths');document.getElementById('wr-title').textContent+=' · Conexión online necesaria';return;}
  const diff=wrk.piece==='pawn'?wrk.diff:'-';
  const [t,d]=await Promise.all([
-  dcSupabase.from('world_records').select('username,best_time,time_at,least_deaths,deaths_at').eq('piece',wrk.piece==='pawn'?'peon':'caballo').eq('diff',diff).eq('level',wrk.level).order('best_time',{ascending:true}).order('least_deaths',{ascending:true}).limit(10),
+  dcSupabase.from('world_records').select('username,best_time,time_at,least_deaths,deaths_at').eq('piece',wrk.piece==='pawn'?'peon':wrk.piece==='bishop'?'alfil':'caballo').eq('diff',diff).eq('level',wrk.level).order('best_time',{ascending:true}).order('least_deaths',{ascending:true}).limit(10),
   dcSupabase.from('world_records').select('username,best_time,time_at,least_deaths,deaths_at').eq('piece',wrk.piece==='pawn'?'peon':'caballo').eq('diff',diff).eq('level',wrk.level).order('least_deaths',{ascending:true}).order('best_time',{ascending:true}).limit(10)
  ]);
  if(req!==wrRequest)return;
@@ -976,10 +976,10 @@ async function loadCloudUser(authUser, displayName, migrateLocal) {
     .from('attempts').select('piece,diff,level,time_seconds,deaths,created_at')
     .eq('user_id', authUser.id).order('created_at');
   if (attemptsError) throw attemptsError;
-  const local = runs.filter(r => r.name.toLowerCase() === key && r.mode!=='bishop');
+  const local = runs.filter(r => r.name.toLowerCase() === key);
   if (migrateLocal && (!cloudAttempts || !cloudAttempts.length) && local.length) {
     const rows = local.map(r => ({
-      user_id: authUser.id, piece: r.mode === 'pawn' ? 'peon' : 'caballo',
+      user_id: authUser.id, piece: r.mode === 'pawn' ? 'peon' : r.mode === 'bishop' ? 'alfil' : 'caballo',
       diff: r.mode === 'pawn' ? (r.diff || 'normal') : '-',
       level: r.level, time_seconds: Number(r.time.toFixed(1)), deaths: r.deaths
     }));
@@ -991,7 +991,7 @@ async function loadCloudUser(authUser, displayName, migrateLocal) {
     .eq('user_id', authUser.id).order('created_at');
   if (latestError) throw latestError;
   const mapped = (latestAttempts || []).map(a => ({
-    name: playerName, mode: a.piece === 'peon' ? 'pawn' : 'knight',
+    name: playerName, mode: a.piece === 'peon' ? 'pawn' : a.piece === 'alfil' ? 'bishop' : 'knight',
     diff: a.diff === '-' ? null : a.diff, level: a.level,
     time: Number(a.time_seconds), deaths: a.deaths,
     ts: new Date(a.created_at).getTime()
@@ -1002,9 +1002,9 @@ async function loadCloudUser(authUser, displayName, migrateLocal) {
   startPlayerServices();
 }
 async function syncCurrentLevel() {
-  if (mode==='bishop' || !dcSupabase || !dcAuthUserId) return;
+  if (!dcSupabase || !dcAuthUserId) return;
   await dcSupabase.from('profiles').update({
-    current_piece: mode === 'pawn' ? 'peon' : 'caballo',
+    current_piece: mode === 'pawn' ? 'peon' : mode === 'bishop' ? 'alfil' : 'caballo',
     current_level: currentLevel,
     current_diff: mode === 'pawn' ? difficulty : '-',
     unlocked_pawn_level: unlocked,
@@ -1118,8 +1118,8 @@ function recordLevel() {
   l[k] = {name: playerName, time: Math.min(lvlStat.t, old ? old.time : Infinity), deaths: Math.min(lvlStat.deaths, old ? old.deaths : Infinity)};
   store('dc-records', JSON.stringify(records));
   if(lvlStat.mode==='bishop'&&(improvedTime||improvedDeaths))dcToast('MENSAJE DE ADMINISTRACIÓN: ¡Nuevo récord personal del alfil!');
-  if (dcSupabase && dcAuthUserId && lvlStat.mode!=='bishop') {
-    const piece=lvlStat.mode==='pawn'?'peon':'caballo',diff=lvlStat.mode==='pawn'?(lvlStat.diff||'normal'):'-',levelNo=lvlStat.level,timeValue=Math.round(lvlStat.t*10)/10,deathsValue=lvlStat.deaths;
+  if (dcSupabase && dcAuthUserId) {
+    const piece=lvlStat.mode==='pawn'?'peon':lvlStat.mode==='bishop'?'alfil':'caballo',diff=lvlStat.mode==='pawn'?(lvlStat.diff||'normal'):'-',levelNo=lvlStat.level,timeValue=Math.round(lvlStat.t*10)/10,deathsValue=lvlStat.deaths;
     dcSupabase.from('attempts').insert({user_id:dcAuthUserId,piece,diff,level:levelNo,time_seconds:timeValue,deaths:deathsValue})
     .then(async({error})=>{
       if(error)console.error('No se pudo guardar el intento:',error);
@@ -1128,7 +1128,7 @@ function recordLevel() {
       const candidates=[];
       if(data?.time_updated&&Number(data.time_rank)<=10)candidates.push({rank:Number(data.time_rank),what:'tiempo'});
       if(data?.deaths_updated&&Number(data.deaths_rank)<=10)candidates.push({rank:Number(data.deaths_rank),what:'muertes'});
-      if(candidates.length){candidates.sort((a,b)=>a.rank-b.rank);const best=candidates[0];dcToast('Estas en el top '+best.rank+' del nivel '+levelNo+' del '+(piece==='peon'?'peón':'caballo')+' ('+best.what+').');}
+      if(candidates.length){candidates.sort((a,b)=>a.rank-b.rank);const best=candidates[0];dcToast('Estas en el top '+best.rank+' del nivel '+levelNo+' del '+(piece==='peon'?'peón':piece==='alfil'?'alfil':'caballo')+' ('+best.what+').');}
     });
   }
 }
