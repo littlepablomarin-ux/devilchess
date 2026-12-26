@@ -1613,7 +1613,7 @@ const BISHOP_SPECS=[
  {len:2100,gaps:[[300,170],[760,190],[1280,200],[1710,160]],spikes:[[520,390,70],[970,390,80],[1480,390,90],[1880,390,70]],platforms:[[390,315,100],[850,285,110],[1390,300,110],[1800,275,100]]},
  {len:2300,gaps:[[340,130],[820,180],[1350,170],[1850,160]],spikes:[[600,390,80],[1080,390,90],[1600,390,100],[2070,390,90]],fallers:[{x:500,w:70},{x:1120,w:90},{x:1740,w:100}],platforms:[[410,330,90],[900,300,110],[1450,280,120],[1940,310,100]]},
  {len:2100,gaps:[],spikes:[],depthHazards:[[300,390,0.12],[700,390,0.88],[1200,390,0.15],[1500,390,0.85],[1850,390,0.2]],platformOnly:true,platforms:[[0,420,2100]]},
- {len:2500,gaps:[[350,150],[900,180],[1500,180],[2050,160]],spikes:[[650,390,100],[1200,390,110],[1800,390,110],[2300,390,100]],fallers:[{x:760,w:90},{x:1350,w:110},{x:1950,w:110}],platforms:[[420,320,100],[1000,290,110],[1600,300,120],[2150,280,110]],depthHazards:[[520,390,.15],[1100,390,.85],[1700,390,.15],[2200,390,.85]],flipAt:1280},
+ {len:2800,gaps:[],spikes:[],fallers:[],platformOnly:true,depthFloor:true,platforms:[[0,420,350,.5],[350,420,350,.25],[700,420,350,.75],[1050,420,350,.3],[1400,420,350,.7],[1750,420,350,.2],[2100,420,350,.8],[2450,420,350,.5]]},
  {len:2800,gaps:[[300,150],[760,180],[1250,170],[1770,190],[2290,180]],spikes:[[560,390,90],[1030,390,100],[1530,390,110],[2050,390,100],[2570,390,100]],fallers:[{x:650,w:90},{x:1150,w:100},{x:1660,w:110},{x:2180,w:110}],platforms:[[380,320,100],[850,290,110],[1350,300,120],[1880,280,120],[2390,300,110]],depthHazards:[[450,390,.12],[950,390,.88],[1450,390,.12],[1950,390,.88],[2450,390,.12]],flipAt:1450},
  {len:3300,gaps:[[350,160],[850,190],[1380,180],[1920,200],[2480,190],[2940,160]],spikes:[[620,390,100],[1120,390,110],[1660,390,110],[2200,390,120],[2750,390,110],[3120,390,90]],fallers:[{x:720,w:100},{x:1230,w:110},{x:1780,w:110},{x:2320,w:120},{x:2860,w:110}],platforms:[[440,320,100],[940,285,120],[1480,300,120],[2020,275,130],[2580,295,120],[3010,320,100]],depthHazards:[[500,390,.12],[1000,390,.88],[1540,390,.12],[2080,390,.88],[2640,390,.12],[3070,390,.88]],flipAt:1700}
 ];
@@ -1622,7 +1622,7 @@ function generateBishopLevel(n){
  let x=0;
  if(!d.platformOnly){for(const [gx,gw] of d.gaps||[]){if(gx>x)platforms.push({x,y:ground,w:gx-x,h:120});x=gx+gw;}
  if(x<d.len)platforms.push({x,y:ground,w:d.len-x,h:120});}
- for(const [px,py,pw] of d.platforms||[])platforms.push({x:px,y:py,w:pw,h:16,floating:true});
+ for(const [px,py,pw,pdepth] of d.platforms||[])platforms.push({x:px,y:py,w:pw,h:16,floating:true,...(pdepth==null?{}:{depth:pdepth})});
  for(const [sx,sy,sw] of d.spikes||[])spikes.push({x:sx,y:sy,w:sw,h:24,depth:null});
  for(const f of d.fallers||[])fallers.push({x:f.x,y:0,w:f.w,h:24,vy:0,trigger:f.x-170,active:false,done:false,depth:null});
  for(const [hx,hy,depth] of d.depthHazards||[])depthHazards.push({x:hx,y:hy,w:70,h:24,depth});
@@ -1650,10 +1650,11 @@ function updateBishop(dt){
  b.vy+=(!b.onGround&&b.airTime<1.65?.22:.52)*step*b.gravity;
  b.vy=Math.max(-12,Math.min(12,b.vy));
  const oldX=b.x,oldY=b.y;
+ const platformDepthOK=p=>p.depth==null||Math.abs(b.depth-p.depth)<.19;
  b.x+=b.vx*step;
- for(const p of L.platforms)if(rectOverlap(b,p)){if(b.vx>0)b.x=p.x-b.w;else if(b.vx<0)b.x=p.x+p.w;b.vx=0;}
+ for(const p of L.platforms)if(platformDepthOK(p)&&rectOverlap(b,p)){if(b.vx>0)b.x=p.x-b.w;else if(b.vx<0)b.x=p.x+p.w;b.vx=0;}
  b.y+=b.vy*step;b.onGround=false;
- for(const p of L.platforms)if(rectOverlap(b,p)){
+ for(const p of L.platforms)if(platformDepthOK(p)&&rectOverlap(b,p)){
   if(b.gravity>0&&b.vy>0&&oldY+b.h<=p.y+12){b.y=p.y-b.h;b.onGround=true;b.vy=0;}
   else if(b.gravity<0&&b.vy<0&&oldY>=p.y+p.h-12){b.y=p.y+p.h;b.onGround=true;b.vy=0;}
   else if(b.vy>0){b.y=p.y-b.h;b.vy=0;}else if(b.vy<0){b.y=p.y+p.h;b.vy=0;}
@@ -1678,7 +1679,13 @@ function drawBishopWorld(){
  const L=level,b=bishop,now=performance.now(),scale=.55+b.depth*.9;
  ctx.save();ctx.translate(-camera.x,0);
  ctx.fillStyle='#11151d';ctx.fillRect(camera.x-30,0,L.length+80,H);
- for(const p of L.platforms){ctx.fillStyle=p.ceiling?'#525a72':p.floating?'#4c5267':'#343b50';ctx.fillRect(p.x,p.y,p.w,p.h);ctx.strokeStyle='#9299aa';ctx.lineWidth=2;ctx.strokeRect(p.x,p.y,p.w,p.h);}
+ for(const p of L.platforms){
+  if(p.depth!=null){
+   ctx.fillStyle=p.depth<.5?'#304d69':'#586047';ctx.fillRect(p.x,p.y,p.w,p.h);
+   ctx.fillStyle=p.depth<.5?'#668db1':'#a0a879';ctx.fillRect(p.x,p.y,p.w,4);
+   ctx.strokeStyle='#aeb8c7';ctx.lineWidth=1.5;ctx.strokeRect(p.x,p.y,p.w,p.h);
+  }else{ctx.fillStyle=p.ceiling?'#525a72':p.floating?'#4c5267':'#343b50';ctx.fillRect(p.x,p.y,p.w,p.h);ctx.strokeStyle='#9299aa';ctx.lineWidth=2;ctx.strokeRect(p.x,p.y,p.w,p.h);}
+ }
  for(const z of L.spikes){ctx.fillStyle='#d82d43';for(let x=z.x;x<z.x+z.w;x+=14){ctx.beginPath();ctx.moveTo(x,z.y+z.h);ctx.lineTo(x+7,z.y);ctx.lineTo(x+14,z.y+z.h);ctx.fill();}}
  for(const z of L.fallers){if(!z.active||z.done)continue;ctx.fillStyle='#626b7d';ctx.fillRect(z.x-5,0,z.w+10,7);ctx.fillStyle='#e23';const top=z.y;for(let x=z.x;x<z.x+z.w;x+=14){ctx.beginPath();ctx.moveTo(x,top);ctx.lineTo(x+7,top+z.h);ctx.lineTo(x+14,top);ctx.fill();}}
  for(const z of L.depthHazards){ctx.fillStyle=z.depth<.5?'#e4bf36':'#e33a43';ctx.fillRect(z.x,z.y,z.w,z.h);}
