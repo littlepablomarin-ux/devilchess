@@ -439,6 +439,7 @@ function showScreen(id) {
 }
 
 function startGame(lvl, showIntro = false, m = 'pawn') {
+  if(m==='bishop'){try{unlockedBishop=Math.max(1,Math.min(10,Number(localStorage.getItem('dc-bishop-unlocked-'+String(playerName||'guest').toLowerCase()))||1));}catch(e){unlockedBishop=1;}}
   if(!allowedLevel(m,lvl)){alert('Todavía no has desbloqueado ese nivel.');showScreen('menu');return;}
   mode = m; introFade = false;
   if(m==='bishop'){try{unlockedBishop=Math.max(1,Math.min(10,Number(localStorage.getItem('dc-bishop-unlocked-'+String(playerName||'guest').toLowerCase()))||1));}catch(e){unlockedBishop=1;}}
@@ -563,7 +564,7 @@ function setControlPiece(piece){controlSettingsPiece=piece;bindingCapture=null;r
 function renderControlSettings(){const h=document.getElementById('keybind-list');if(!h)return;['pawn','knight','bishop'].forEach(p=>{const b=document.getElementById('bind-'+p);if(b)b.classList.toggle('current',controlSettingsPiece===p);});const map=controlBinds[controlSettingsPiece];h.innerHTML=Object.keys(map).map(a=>'<div class="keybind-row"><span>'+CONTROL_LABELS[a]+'</span><button class="btn small" onclick="captureControl(\''+a+'\')">'+(bindingCapture&&bindingCapture.piece===controlSettingsPiece&&bindingCapture.action===a?'PULSA UNA TECLA':codeLabel(map[a]))+'</button></div>').join('');}
 function captureControl(a){bindingCapture={piece:controlSettingsPiece,action:a};renderControlSettings();}
 function resetControlBinds(){controlBinds[controlSettingsPiece]={...CONTROL_DEFAULTS[controlSettingsPiece]};bindingCapture=null;store('dc-controls',JSON.stringify(controlBinds));renderControlSettings();}
-window.addEventListener('keydown',e=>{if(bindingCapture){if(e.code==='Tab'||(e.code==='Escape'&&bindingCapture.action!=='pause')){e.preventDefault();bindingCapture=null;renderControlSettings();return;}e.preventDefault();const {piece,action}=bindingCapture;const duplicate=Object.entries(controlBinds[piece]).find(([k,v])=>k!==action&&v===e.code);if(duplicate){alert('Esa tecla ya está asignada a '+CONTROL_LABELS[duplicate[0]]+'.');return;}controlBinds[piece][action]=e.code;bindingCapture=null;store('dc-controls',JSON.stringify(controlBinds));renderControlSettings();return;}const vk=virtualKey(e.code);keys[vk]=true;if(vk==='Escape'){if(state==='play')pauseGame();else if(state==='pause')resumeGame();return;}if(state!=='play')return;if(['Space','ArrowUp','ArrowDown','ArrowLeft','ArrowRight'].includes(vk))e.preventDefault();if(!e.repeat&&vk==='Space')climbQueued=true;const idx=mode==='pawn'&&e.key.length===1?LETTERS.indexOf(e.key.toUpperCase()):-1;if(idx!==-1)selectPawn(idx);});
+window.addEventListener('keydown',e=>{if(bindingCapture){if(e.code==='Tab'||(e.code==='Escape'&&bindingCapture.action!=='pause')){e.preventDefault();bindingCapture=null;renderControlSettings();return;}e.preventDefault();const {piece,action}=bindingCapture;const duplicate=Object.entries(controlBinds[piece]).find(([k,v])=>k!==action&&v===e.code);if(duplicate){alert('Esa tecla ya está asignada a '+CONTROL_LABELS[duplicate[0]]+'.');return;}controlBinds[piece][action]=e.code;bindingCapture=null;store('dc-controls',JSON.stringify(controlBinds));renderControlSettings();return;}const vk=virtualKey(e.code);keys[vk]=true;if(vk==='Escape'){if(state==='play')pauseGame();else if(state==='pause')resumeGame();return;}if(state!=='play')return;if(['Space','ArrowUp','ArrowDown','ArrowLeft','ArrowRight'].includes(vk))e.preventDefault();if(!e.repeat&&vk==='Space')climbQueued=true;if(mode==='bishop'&&vk==='KeyQ'&&!e.repeat)bishopDashQueued=true;const idx=mode==='pawn'&&e.key.length===1?LETTERS.indexOf(e.key.toUpperCase()):-1;if(idx!==-1)selectPawn(idx);});
 window.addEventListener('keyup',e=>{keys[virtualKey(e.code)]=false;});
 window.addEventListener('blur', () => { for (const k in keys) keys[k] = false; });
 
@@ -692,16 +693,16 @@ function update(dt) {
 function die() {
   playTone(80, 0.4, 'sawtooth', 0.2);
   screenShake = 0.25;
-  document.getElementById('death-msg').textContent = mode === 'knight' ? 'EL CABALLO HA CAÍDO' : 'TODOS MURIERON';
-  document.getElementById('death-sub').textContent = mode === 'knight' ? 'Vuelve a intentarlo.' : 'No queda ningún peón.';
+  document.getElementById('death-msg').textContent = mode === 'knight' ? 'EL CABALLO HA CAÍDO' : mode==='bishop'?'EL ALFIL HA CAÍDO':'TODOS MURIERON';
+  document.getElementById('death-sub').textContent = mode === 'knight'||mode==='bishop' ? 'Vuelve a intentarlo.' : 'No queda ningún peón.';
   showScreen('death');
   state = 'death';
 }
 
 function completeLevel() {
   recordLevel();
-  awardLevelDevils();
-  if(mode==='pawn') unlocked=Math.max(unlocked,Math.min(10,currentLevel+1)); else unlockedKnight=Math.max(unlockedKnight,Math.min(10,currentLevel+1));
+  if(mode!=='bishop') awardLevelDevils();
+  if(mode==='pawn') unlocked=Math.max(unlocked,Math.min(10,currentLevel+1)); else if(mode==='knight') unlockedKnight=Math.max(unlockedKnight,Math.min(10,currentLevel+1)); else {unlockedBishop=Math.max(unlockedBishop,Math.min(10,currentLevel+1));store('dc-bishop-unlocked-'+String(playerName||'guest').toLowerCase(),String(unlockedBishop));}
   syncCurrentLevel();
   if (mode === 'pawn') survivingPawnIds = survivingPawnIds.filter(id => !(pawns.find(p => p.id === id) || {}).stuck);
   if (mode === 'pawn' && currentLevel === 10) { run = null; startCutscene(); return; }
