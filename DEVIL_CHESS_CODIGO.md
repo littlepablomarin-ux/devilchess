@@ -1546,7 +1546,7 @@ const BISHOP_SPECS=[
  {len:1500,gaps:[],spikes:[],platforms:[]},
  {len:1700,gaps:[[420,105],[980,130]],spikes:[],platforms:[]},
  {len:1900,gaps:[[360,90],[920,115],[1450,100]],spikes:[[650,390,95],[1160,390,110],[1580,390,100]],fallers:[{x:760,w:90},{x:1280,w:110}]},
- {len:1900,gaps:[],spikes:[],platformOnly:true,platforms:[[0,420,250],[300,330,120],[790,300,130],[1350,270,140],[1580,320,100],[1780,380,120]]},
+ {len:1900,gaps:[],spikes:[],platformOnly:true,platforms:[[0,420,250],[300,350,140],[500,300,140],[700,350,140],[900,300,140],[1100,350,140],[1300,300,140],[1500,350,140],[1700,380,200]]},
  {len:2100,gaps:[[300,170],[760,190],[1280,200],[1710,160]],spikes:[[520,390,70],[970,390,80],[1480,390,90],[1880,390,70]],platforms:[[390,315,100],[850,285,110],[1390,300,110],[1800,275,100]]},
  {len:2300,gaps:[[340,130],[820,180],[1350,170],[1850,160]],spikes:[[600,390,80],[1080,390,90],[1600,390,100],[2070,390,90]],fallers:[{x:500,w:70},{x:1120,w:90},{x:1740,w:100}],platforms:[[410,330,90],[900,300,110],[1450,280,120],[1940,310,100]]},
  {len:2100,gaps:[],spikes:[],depthHazards:[[300,390,0.12],[700,390,0.88],[1200,390,0.15],[1500,390,0.85],[1850,390,0.2]],platformOnly:true,platforms:[[0,420,2100]]},
@@ -1612,8 +1612,8 @@ function drawBishop(c,x,y,w,h){
  c.beginPath();c.moveTo(12,10);c.lineTo(20,18);c.strokeStyle='#17171b';c.lineWidth=3;c.stroke();c.fillStyle=skinStroke();c.fillRect(7,45,18,3);c.restore();
 }
 function drawBishopWorld(){
- const L=level,b=bishop,now=performance.now(),scale=.72+b.depth*.48;
- ctx.save();ctx.translate(W/2,H/2);ctx.scale(scale,scale);ctx.translate(-camera.x-W/2,-H/2);
+ const L=level,b=bishop,now=performance.now(),scale=.55+b.depth*.9;
+ ctx.save();ctx.translate(-camera.x,0);
  ctx.fillStyle='#11151d';ctx.fillRect(camera.x-30,0,L.length+80,H);
  for(const p of L.platforms){ctx.fillStyle=p.ceiling?'#525a72':p.floating?'#4c5267':'#343b50';ctx.fillRect(p.x,p.y,p.w,p.h);ctx.strokeStyle='#9299aa';ctx.lineWidth=2;ctx.strokeRect(p.x,p.y,p.w,p.h);}
  for(const z of L.spikes){ctx.fillStyle='#d82d43';for(let x=z.x;x<z.x+z.w;x+=14){ctx.beginPath();ctx.moveTo(x,z.y+z.h);ctx.lineTo(x+7,z.y);ctx.lineTo(x+14,z.y+z.h);ctx.fill();}}
