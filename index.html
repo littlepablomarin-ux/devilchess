@@ -1645,10 +1645,10 @@ function updateBishop(dt){
   if(!b.onGround&&b.secondDash&&dir&&dir===-b.dashDir){b.vx=dir*16;b.vy*=.35;b.dashUntil=now+170;b.secondDash=false;playTone(620,.08,'sawtooth',.1);}
   else if(now>=b.dashReadyAt){const d=dir||b.face;b.vx=d*16;b.dashDir=d;b.dashUntil=now+190;b.dashReadyAt=now+1500;if(!b.onGround)b.secondDash=true;playTone(520,.09,'square',.1);}
  }
- if(climbQueued){if(b.onGround){b.vy=-11.5;b.onGround=false;b.airTime=0;b.secondDash=true;playTone(420,.08,'square',.06);}climbQueued=false;}
+ if(climbQueued){if(b.onGround){b.vy=-8.5;b.onGround=false;b.airTime=0;b.secondDash=true;playTone(420,.08,'square',.06);}climbQueued=false;}
  const dashing=now<b.dashUntil;
  if(!dashing){b.vx=dir*4.2;}
- b.vy+=(!b.onGround&&b.airTime<1.65?.22:.52)*step*b.gravity;
+ b.vy+=(!b.onGround&&b.airTime<1.65?.18:.52)*step*b.gravity;
  b.vy=Math.max(-12,Math.min(12,b.vy));
  const oldX=b.x,oldY=b.y;
  const platformDepthOK=p=>p.depth==null||Math.abs(b.depth-p.depth)<.19;
