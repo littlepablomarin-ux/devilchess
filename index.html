@@ -708,7 +708,7 @@ function completeLevel() {
   if (mode === 'pawn' && currentLevel === 10) { run = null; startCutscene(); return; }
   playTone(520, 0.1); setTimeout(() => playTone(660, 0.12), 90);
   document.getElementById('win-stats').textContent = `Tiempo: ${lvlStat ? lvlStat.t.toFixed(1) : '0.0'}s · Muertes: ${lvlStat ? lvlStat.deaths : 0}`;
-  document.getElementById('win-title').textContent = (mode === 'knight' && currentLevel === 10) ? 'CABALLO COMPLETADO' : 'NIVEL COMPLETADO';
+  document.getElementById('win-title').textContent = currentLevel===10&&mode==='knight'?'CABALLO COMPLETADO':currentLevel===10&&mode==='bishop'?'ALFIL COMPLETADO':'NIVEL COMPLETADO';
   document.getElementById('next-btn').style.display = currentLevel < 10 ? 'inline-block' : 'none';
   showScreen('win');
   state = 'win';
@@ -1117,6 +1117,7 @@ function saveScore(r) {
 }
 let levelPicker = {piece:'pawn', diff:'normal'};
 function buildLevels(){
+  try{unlockedBishop=Math.max(1,Math.min(10,Number(localStorage.getItem('dc-bishop-unlocked-'+String(playerName||'guest').toLowerCase()))||1));}catch(e){unlockedBishop=1;}
   levelPicker={piece:'pawn',diff:difficulty||'normal'};
   renderLevels();
 }
