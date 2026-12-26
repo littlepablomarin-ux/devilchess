@@ -118,6 +118,7 @@ button.btn.current{background:#ff2244;border-color:#ff2244}
     <div>
       <button class="btn small" id="rk-pawn" onclick="rkPiece('pawn')">♟ PEÓN</button>
       <button class="btn small" id="rk-knight" onclick="rkPiece('knight')">♞ CABALLO</button>
+       <button class="btn small" id="rk-bishop" onclick="rkPiece('bishop')">♝ ALFIL</button>
     </div>
     <div id="rk-diffs" style="display:none;margin-top:.5rem">
       <button class="btn small" id="rk-easy" onclick="rkDiff('easy')">FÁCIL</button>
@@ -138,6 +139,7 @@ button.btn.current{background:#ff2244;border-color:#ff2244}
     <div>
       <button class="btn small current" id="levels-pawn" onclick="levelsPiece('pawn')">♟ PEÓN</button>
       <button class="btn small" id="levels-knight" onclick="levelsPiece('knight')">♞ CABALLO</button>
+       <button class="btn small" id="levels-bishop" onclick="levelsPiece('bishop')">♝ ALFIL</button>
     </div>
     <div id="levels-diffs" style="margin:.5rem 0">
       <button class="btn small" id="levels-easy" onclick="levelsDiff('easy')">FÁCIL</button>
@@ -211,14 +213,20 @@ button.btn.current{background:#ff2244;border-color:#ff2244}
       <b>Esc</b> Pausa<br><br>
       Una sola pieza. Los pinchos, las sierras y los hoyos matan: reintenta el nivel hasta llegar a la bandera. 10 niveles.
       </div>
-      <div class="piece" hidden><b>Alfil:</b> controles próximamente.</div>
+      <div class="piece" hidden>
+       <b>← →</b> Mover. Cuanto más corres, más velocidad acumulas.<br>
+       <b>ESPACIO</b> Saltar y mantenerte en el aire durante un tiempo limitado.<br>
+       <b>Q</b> Dash rápido. Tiene 1,5 s de recarga. En el aire, cambia de dirección y vuelve a pulsar Q para hacer un segundo dash.<br>
+       <b>W / S</b> Alejarte / acercarte en perspectiva. Rojo = cerca; amarillo = lejos.<br>
+       <b>Esc</b> Pausa.
+       </div>
       <div class="piece" hidden><b>Torre:</b> controles próximamente.</div>
       <div class="piece" hidden><b>Reina:</b> controles próximamente.</div>
       <div class="piece" hidden><b>Rey:</b> controles próximamente.</div>
     </div>
     <button class="btn" onclick="showScreen('menu')">VOLVER</button>
   </div>
-  <div id="settings" class="screen"><h2>AJUSTES</h2><div class="settings-row"><span>Sonido</span><input type="range" id="vol" min="0" max="100" value="70" oninput="setVolume(this.value)"></div><div class="settings-row"><label><input type="checkbox" id="mute" onchange="toggleMute(this.checked)"> Silenciar</label></div><h3 style="margin:1rem 0 .4rem">PERSONALIZAR CONTROLES</h3><p style="color:#aaa;text-align:center;max-width:480px">Configura los controles de cada ficha por separado. Pulsa una acción y después la tecla que quieras asignar. A–P siguen seleccionando peones.</p><div class="bind-tabs"><button id="bind-pawn" class="btn small current" onclick="setControlPiece('pawn')">♟ PEÓN</button><button id="bind-knight" class="btn small" onclick="setControlPiece('knight')">♞ CABALLO</button></div><div id="keybind-list"></div><button class="btn small" onclick="resetControlBinds()">RESTABLECER ESTA FICHA</button><button class="btn" onclick="logout()">CERRAR SESIÓN</button><button class="btn" onclick="showScreen('menu')">VOLVER</button></div>
+  <div id="settings" class="screen"><h2>AJUSTES</h2><div class="settings-row"><span>Sonido</span><input type="range" id="vol" min="0" max="100" value="70" oninput="setVolume(this.value)"></div><div class="settings-row"><label><input type="checkbox" id="mute" onchange="toggleMute(this.checked)"> Silenciar</label></div><h3 style="margin:1rem 0 .4rem">PERSONALIZAR CONTROLES</h3><p style="color:#aaa;text-align:center;max-width:480px">Configura los controles de cada ficha por separado. Pulsa una acción y después la tecla que quieras asignar. A–P siguen seleccionando peones.</p><div class="bind-tabs"><button id="bind-pawn" class="btn small current" onclick="setControlPiece('pawn')">♟ PEÓN</button><button id="bind-knight" class="btn small" onclick="setControlPiece('knight')">♞ CABALLO</button><button id="bind-bishop" class="btn small" onclick="setControlPiece('bishop')">♝ ALFIL</button></div><div id="keybind-list"></div><button class="btn small" onclick="resetControlBinds()">RESTABLECER ESTA FICHA</button><button class="btn" onclick="logout()">CERRAR SESIÓN</button><button class="btn" onclick="showScreen('menu')">VOLVER</button></div>
 <div id="shop" class="screen"><h2>TIENDA DE COSMÉTICOS</h2><p style="color:#aaa;text-align:center">Compra fondos y skins con los devils que consigues superando niveles.</p><div id="shop-content" class="cosmetic-grid"></div><button class="btn" onclick="showScreen('menu')">VOLVER</button></div>
 <div id="messages" class="screen"><h2>HABLAR CON EL ADMINISTRADOR</h2><p style="color:#aaa;text-align:center;max-width:500px">Escribe aquí tus dudas o mensajes. Las respuestas del administrador aparecerán en esta conversación.</p><div id="chat-log" class="chat-log"></div><textarea id="chat-input" rows="3" maxlength="2000" placeholder="Escribe un mensaje..." style="width:min(620px,92vw);margin:10px 0;background:#16161a;color:white;border:1px solid #555;padding:10px"></textarea><button class="btn" onclick="sendChatMessage()">ENVIAR MENSAJE</button><button class="btn small" onclick="showScreen('menu')">VOLVER</button></div>
   <div id="hud" class="hud" style="display:none">
@@ -229,7 +237,8 @@ button.btn.current{background:#ff2244;border-color:#ff2244}
     <div class="hud-box" id="ability-box">Peones: 16</div>
     <button class="btn small" onclick="pauseGame()">PAUSA</button>
   </div>
-  <div id="pause" class="screen">
+  <div id="bishop-tutorial" class="screen"><h2>PERSPECTIVA</h2><p style="max-width:520px;text-align:center;line-height:1.7;color:#ddd">ROJO = cerca. AMARILLO = lejos.<br><b>W</b> te aleja y te hace más pequeño.<br><b>S</b> te acerca y te hace más grande.<br>Adapta tu profundidad para cruzar los obstáculos.</p><button class="btn" onclick="continueBishopTutorial()">ENTENDIDO</button></div>
+   <div id="pause" class="screen">
     <h2>PAUSA</h2>
     <button class="btn" onclick="resumeGame()">CONTINUAR</button>
     <button class="btn" onclick="restartLevel()">REINTENTAR</button>
