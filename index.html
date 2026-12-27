@@ -1629,7 +1629,7 @@ function generateBishopLevel(n){
  for(const [hx,hy,depth] of d.depthHazards||[])depthHazards.push({x:hx,y:hy,w:70,h:24,depth});
  let gravityFlipAt=d.flipAt||null;
  if(gravityFlipAt)platforms.push({x:gravityFlipAt,y:70,w:d.len-gravityFlipAt,h:38,ceiling:true});
- return {length:d.len,platforms,spikes,fallers,depthHazards,gravityFlipAt,goal:{x:d.len-62,y:gravityFlipAt?90:380,w:28,h:40},startX:35,startY:390,deathY:650};
+ return {length:d.len,platforms,spikes,fallers,depthHazards,gravityFlipAt,goal:{x:d.len-62,y:gravityFlipAt?90:n===4?340:380,w:28,h:40},startX:35,startY:390,deathY:650};
 }
 function makeBishop(L){return{x:L.startX,y:L.startY,w:BW,h:BH,vx:0,vy:0,onGround:false,face:1,dashUntil:0,dashReadyAt:0,dashDir:1,secondDash:true,airTime:0,depth:.5,gravity:1,flipped:false};}
 function killBishop(){if(!bishop)return;addDeath();spawnParticles(bishop.x+11,bishop.y+15,22,'#d7c36a');playTone(120,.2,'sawtooth',.16);die();}
